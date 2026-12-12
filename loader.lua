@@ -47,11 +47,19 @@ local notifyGui = nil
 local notifyList = nil
 local activeNotices = {}
 
+-- Straight from the menu's own Color table (3PC.lua line 914), so nothing here
+-- drifts from the look of the script itself.
 local NC = {
+    windowBg = Color3.fromRGB(18, 18, 18),
+    sidebarBg = Color3.fromRGB(15, 15, 15),
     groupBg = Color3.fromRGB(26, 26, 26),
+    tabActive = Color3.fromRGB(58, 58, 58),
+    inputBg = Color3.fromRGB(30, 30, 30),
+    border = Color3.fromRGB(42, 42, 42),
     borderSoft = Color3.fromRGB(51, 51, 51),
-    textMuted = Color3.fromRGB(136, 136, 136),
     textMain = Color3.fromRGB(224, 224, 224),
+    textMuted = Color3.fromRGB(136, 136, 136),
+    textDim = Color3.fromRGB(200, 200, 200),
     white = Color3.new(1, 1, 1),
 }
 
@@ -166,19 +174,42 @@ local function notify(title, description, duration)
         closeBtn.Size = UDim2.new(0, 20, 0, 20)
         closeBtn.Position = UDim2.new(1, -24, 0, 8)
         closeBtn.BackgroundTransparency = 1
-        closeBtn.Font = Enum.Font.GothamBold
-        closeBtn.TextSize = 14
-        closeBtn.Text = "✕"
+        -- No glyph here on purpose. The menu's own notifications use U+2715, but
+        -- this file is not on the menu's font, so that character renders as a box
+        -- on some clients. A plain TextButton with no text looks the same
+        -- everywhere and is still clickable.
+        closeBtn.Text = ""
         closeBtn.TextColor3 = NC.textMuted
         closeBtn.AutoButtonColor = false
         closeBtn.Parent = frame
+        closeBtn.MouseButton1Click:Connect(close)
+
+        -- two crossed bars give a close button that needs no font at all
+        for _, rotation in ipairs({ 45, -45 }) do
+            local bar = Instance.new("Frame")
+            bar.Size = UDim2.new(0, 12, 0, 1)
+            bar.AnchorPoint = Vector2.new(0.5, 0.5)
+            bar.Position = UDim2.new(0.5, 0, 0.5, 0)
+            bar.Rotation = rotation
+            bar.BackgroundColor3 = NC.textMuted
+            bar.BorderSizePixel = 0
+            bar.Parent = closeBtn
+        end
+
         closeBtn.MouseEnter:Connect(function()
-            pcall(function() tweenTo(closeBtn, { TextColor3 = NC.white }, 0.1) end)
+            pcall(function()
+                for _, bar in ipairs(closeBtn:GetChildren()) do
+                    if bar:IsA("Frame") then tweenTo(bar, { BackgroundColor3 = NC.white }, 0.1) end
+                end
+            end)
         end)
         closeBtn.MouseLeave:Connect(function()
-            pcall(function() tweenTo(closeBtn, { TextColor3 = NC.textMuted }, 0.1) end)
+            pcall(function()
+                for _, bar in ipairs(closeBtn:GetChildren()) do
+                    if bar:IsA("Frame") then tweenTo(bar, { BackgroundColor3 = NC.textMuted }, 0.1) end
+                end
+            end)
         end)
-        closeBtn.MouseButton1Click:Connect(close)
 
         local titleLabel = Instance.new("TextLabel")
         titleLabel.Name = "Title"
@@ -284,12 +315,17 @@ local function showFrame(titleText, bodyText)
     local frame = Instance.new("Frame")
     frame.Size = UDim2.new(0, 400, 0, 190)
     frame.Position = UDim2.new(0.5, -200, 0.5, -95)
-    frame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+    frame.BackgroundColor3 = NC.windowBg
     frame.BorderSizePixel = 0
     frame.Parent = gui
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 10)
     corner.Parent = frame
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = NC.border
+    stroke.Thickness = 1
+    stroke.Parent = frame
 
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, -28, 0, 26)
@@ -298,7 +334,7 @@ local function showFrame(titleText, bodyText)
     title.Font = Enum.Font.GothamBold
     title.TextSize = 15
     title.TextXAlignment = Enum.TextXAlignment.Left
-    title.TextColor3 = Color3.fromRGB(235, 235, 240)
+    title.TextColor3 = NC.textMain
     title.Text = titleText
     title.Parent = frame
 
@@ -309,18 +345,18 @@ local function showFrame(titleText, bodyText)
     body.Font = Enum.Font.Gotham
     body.TextSize = 12
     body.TextXAlignment = Enum.TextXAlignment.Left
-    body.TextColor3 = Color3.fromRGB(150, 150, 160)
+    body.TextColor3 = NC.textMuted
     body.Text = bodyText
     body.Parent = frame
 
     local box = Instance.new("TextBox")
     box.Size = UDim2.new(1, -28, 0, 34)
     box.Position = UDim2.new(0, 14, 0, 66)
-    box.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+    box.BackgroundColor3 = NC.inputBg
     box.BorderSizePixel = 0
     box.Font = Enum.Font.Code
     box.TextSize = 14
-    box.TextColor3 = Color3.fromRGB(235, 235, 240)
+    box.TextColor3 = NC.textMain
     box.PlaceholderText = "код из канала"
     box.Text = ""
     box.ClearTextOnFocus = false
@@ -332,11 +368,11 @@ local function showFrame(titleText, bodyText)
     local button = Instance.new("TextButton")
     button.Size = UDim2.new(1, -28, 0, 30)
     button.Position = UDim2.new(0, 14, 0, 112)
-    button.BackgroundColor3 = Color3.fromRGB(58, 110, 200)
+    button.BackgroundColor3 = NC.tabActive
     button.BorderSizePixel = 0
     button.Font = Enum.Font.GothamSemibold
     button.TextSize = 14
-    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.TextColor3 = NC.textMain
     button.Text = "Запустить"
     button.Parent = frame
     local buttonCorner = Instance.new("UICorner")
