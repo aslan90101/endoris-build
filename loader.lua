@@ -13,9 +13,15 @@
 -- ---------------------------------------------------------------------------
 
 local ENDORIS_BODY_HOSTS = {
-    "https://GITHUB_USER.github.io/REPO/build.lua",
-    "https://cdn.jsdelivr.net/gh/GITHUB_USER/REPO@main/build.lua",
-    "https://raw.githubusercontent.com/GITHUB_USER/REPO/main/build.lua",
+    "https://aslan90101.github.io/endoris-build/build.lua",
+    "https://cdn.jsdelivr.net/gh/aslan90101/endoris-build@main/build.lua",
+    "https://raw.githubusercontent.com/aslan90101/endoris-build/main/build.lua",
+}
+
+-- Same gist the body itself checks, so the code is rejected here instead of
+-- after downloading megabytes for nothing.
+local ENDORIS_CODE_SOURCES = {
+    "https://gist.githubusercontent.com/aslan90101/2c05c4d01e94dd224175fb6020e20649/raw/code.txt",
 }
 
 -- Optional: a worker that checks the code server-side and serves the body only
@@ -191,6 +197,32 @@ local function fetchViaHosts()
     return nil, "Не удалось скачать скрипт.\nВключи VPN и попробуй снова."
 end
 
+local function expectedCode()
+    for _, url in ipairs(ENDORIS_CODE_SOURCES) do
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if ok and type(body) == "string" then
+            local first = body:match("^%s*([^\r\n]+)")
+            if first then
+                local cleaned = first:gsub("^%s+", ""):gsub("%s+$", "")
+                if cleaned ~= "" then return cleaned:upper() end
+            end
+        end
+    end
+    return nil
+end
+
+local function codeIsGood(code)
+    if type(code) ~= "string" or code == "" then return false, "Код не введён." end
+    local expected = expectedCode()
+    if not expected then
+        return false, "Не удалось проверить код.\nПроверь интернет и попробуй снова."
+    end
+    if code:upper() ~= expected then
+        return false, "Код не подошёл.\nВозьми актуальный в канале."
+    end
+    return true, nil
+end
+
 local function fetchBody(code, uid)
     if #ENDORIS_WORKER_HOSTS > 0 then
         local body, reason = fetchViaWorker(code, uid)
@@ -205,7 +237,8 @@ local uid = tostring(plr and plr.UserId or 0)
 
 local cached = readCache()
 if cached and cached.until_ and os.time() < cached.until_ then
-    local body = fetchBody(cached.code, uid)
+    local okCode = codeIsGood(cached.code)
+    local body = okCode and fetchBody(cached.code, uid) or nil
     if body then
         local fn, err = loadstring(body)
         if fn then
@@ -221,7 +254,13 @@ for _ = 1, 5 do
     if not code or code == "" then
         return
     end
-    local body, reason = fetchBody(code, uid)
+    local okCode, codeReason = codeIsGood(code)
+    local body, reason
+    if okCode then
+        body, reason = fetchBody(code, uid)
+    else
+        reason = codeReason
+    end
     if body then
         writeCache(code)
         local fn, err = loadstring(body)
