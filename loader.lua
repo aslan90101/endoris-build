@@ -37,65 +37,47 @@ local svcHttp = game:GetService("HttpService")
 local svcCoreGui = game:GetService("CoreGui")
 local svcRun = game:GetService("RunService")
 
--- Bottom right, in a rounded card, with a moving dots animation. The first run has
--- to download 14 MB before anything appears, and without something visible people
--- assume the script is broken and close it.
-local statusGui = nil
-local statusLabel = nil
-local statusDots = nil
-local statusBusy = false
+-- Notifications in the same shape as the in-script ones: a 300px stack pinned to
+-- the bottom right, dark card, 10px corners, hairline border, title over a
+-- description, sliding in from the right and closing itself. The very first thing
+-- a buyer sees is the download, so it should look like part of the product rather
+-- than debug text.
+local notifyGui = nil
+local notifyList = nil
+local activeNotices = {}
 
-local function ensureStatusCard()
-    if statusGui and statusGui.Parent then return end
+local NOTIFY_COLOR = {
+    bg = Color3.fromRGB(24, 24, 30),
+    border = Color3.fromRGB(58, 58, 70),
+    title = Color3.fromRGB(238, 238, 244),
+    desc = Color3.fromRGB(150, 150, 162),
+    accent = Color3.fromRGB(90, 150, 250),
+    error = Color3.fromRGB(232, 90, 90),
+}
+
+local function ensureNotifyGui()
+    if notifyGui and notifyGui.Parent and notifyList and notifyList.Parent then return end
     local gui = Instance.new("ScreenGui")
-    gui.Name = "EndorisStatus"
+    gui.Name = "EndorisNotifications"
     gui.IgnoreGuiInset = true
-    gui.DisplayOrder = 10001
+    gui.DisplayOrder = 1000002
     gui.ResetOnSpawn = false
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-    local card = Instance.new("Frame")
-    card.Name = "Card"
-    card.AnchorPoint = Vector2.new(1, 1)
-    card.Position = UDim2.new(1, -18, 1, -18)
-    card.Size = UDim2.new(0, 300, 0, 56)
-    card.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-    card.BackgroundTransparency = 0.08
-    card.BorderSizePixel = 0
-    card.Parent = gui
+    local container = Instance.new("Frame")
+    container.Name = "NotifyContainer"
+    container.Size = UDim2.new(0, 300, 1, -40)
+    container.Position = UDim2.new(1, -20, 0, 20)
+    container.AnchorPoint = Vector2.new(1, 0)
+    container.BackgroundTransparency = 1
+    container.Parent = gui
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 12)
-    corner.Parent = card
-
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(60, 60, 72)
-    stroke.Thickness = 1
-    stroke.Transparency = 0.4
-    stroke.Parent = card
-
-    local title = Instance.new("TextLabel")
-    title.Name = "Title"
-    title.Size = UDim2.new(1, -24, 0, 18)
-    title.Position = UDim2.new(0, 12, 0, 9)
-    title.BackgroundTransparency = 1
-    title.Font = Enum.Font.GothamBold
-    title.TextSize = 12
-    title.TextXAlignment = Enum.TextXAlignment.Left
-    title.TextColor3 = Color3.fromRGB(140, 190, 255)
-    title.Text = "ENDORIS"
-    title.Parent = card
-
-    local label = Instance.new("TextLabel")
-    label.Name = "Text"
-    label.Size = UDim2.new(1, -24, 0, 18)
-    label.Position = UDim2.new(0, 12, 0, 28)
-    label.BackgroundTransparency = 1
-    label.Font = Enum.Font.Gotham
-    label.TextSize = 12
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.TextColor3 = Color3.fromRGB(205, 205, 215)
-    label.Text = ""
-    label.Parent = card
+    local layout = Instance.new("UIListLayout")
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 10)
+    layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+    layout.Parent = container
 
     local parentOk = pcall(function() gui.Parent = svcCoreGui end)
     if not parentOk then
@@ -103,45 +85,132 @@ local function ensureStatusCard()
         if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
     end
 
-    statusGui = gui
-    statusLabel = label
+    notifyGui = gui
+    notifyList = container
 end
 
--- animates the trailing dots so the card never looks frozen
-local function startDots()
-    if statusBusy then return end
-    statusBusy = true
-    task.spawn(function()
-        local frames = { "", ".", "..", "..." }
-        local i = 1
-        while statusBusy do
-            if statusLabel and statusLabel.Parent then
-                local base = statusLabel:GetAttribute("Base") or statusLabel.Text
-                statusLabel.Text = tostring(base) .. frames[i]
+-- Returns the card's Close function so a notice can be updated or retired early.
+local function notify(title, description, duration, isError)
+    local handle = { closed = false }
+    pcall(function()
+        ensureNotifyGui()
+        local accent = isError and NOTIFY_COLOR.error or NOTIFY_COLOR.accent
+
+        local slot = Instance.new("Frame")
+        slot.Name = "NotifySlot"
+        slot.Size = UDim2.new(1, 0, 0, 66)
+        slot.BackgroundTransparency = 1
+        slot.ClipsDescendants = false
+        slot.Parent = notifyList
+
+        local card = Instance.new("Frame")
+        card.Name = "Notify"
+        card.Size = UDim2.new(1, 0, 1, 0)
+        card.Position = UDim2.new(1, 20, 0, 0)
+        card.BackgroundColor3 = NOTIFY_COLOR.bg
+        card.BorderSizePixel = 0
+        card.Parent = slot
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 10)
+        corner.Parent = card
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = NOTIFY_COLOR.border
+        stroke.Thickness = 1
+        stroke.Parent = card
+
+        local bar = Instance.new("Frame")
+        bar.Size = UDim2.new(0, 3, 1, -20)
+        bar.Position = UDim2.new(0, 0, 0, 10)
+        bar.BackgroundColor3 = accent
+        bar.BorderSizePixel = 0
+        bar.Parent = card
+        local barCorner = Instance.new("UICorner")
+        barCorner.CornerRadius = UDim.new(1, 0)
+        barCorner.Parent = bar
+
+        local titleLabel = Instance.new("TextLabel")
+        titleLabel.Size = UDim2.new(1, -30, 0, 18)
+        titleLabel.Position = UDim2.new(0, 14, 0, 12)
+        titleLabel.BackgroundTransparency = 1
+        titleLabel.Font = Enum.Font.GothamBold
+        titleLabel.TextSize = 13
+        titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+        titleLabel.TextColor3 = NOTIFY_COLOR.title
+        titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        titleLabel.Text = tostring(title)
+        titleLabel.Parent = card
+
+        local descLabel = Instance.new("TextLabel")
+        descLabel.Size = UDim2.new(1, -30, 0, 26)
+        descLabel.Position = UDim2.new(0, 14, 0, 32)
+        descLabel.BackgroundTransparency = 1
+        descLabel.Font = Enum.Font.Gotham
+        descLabel.TextSize = 12
+        descLabel.TextXAlignment = Enum.TextXAlignment.Left
+        descLabel.TextYAlignment = Enum.TextYAlignment.Top
+        descLabel.TextWrapped = true
+        descLabel.TextColor3 = NOTIFY_COLOR.desc
+        descLabel.Text = tostring(description or "")
+        descLabel.Parent = card
+
+        local function close()
+            if handle.closed then return end
+            handle.closed = true
+            for i, item in ipairs(activeNotices) do
+                if item == slot then
+                    table.remove(activeNotices, i)
+                    break
+                end
             end
-            i = (i % #frames) + 1
-            task.wait(0.45)
+            pcall(function()
+                card:TweenPosition(UDim2.new(1, 40, 0, 0), Enum.EasingDirection.In,
+                    Enum.EasingStyle.Quad, 0.25, true)
+            end)
+            task.delay(0.26, function()
+                pcall(function() if slot and slot.Parent then slot:Destroy() end end)
+            end)
+        end
+
+        function handle.update(newDesc)
+            pcall(function() descLabel.Text = tostring(newDesc or "") end)
+        end
+        handle.close = close
+
+        table.insert(activeNotices, slot)
+        while #activeNotices > 4 do
+            local oldest = table.remove(activeNotices, 1)
+            pcall(function() if oldest and oldest.Parent then oldest:Destroy() end end)
+        end
+
+        card:TweenPosition(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.Out,
+            Enum.EasingStyle.Quad, 0.3, true)
+
+        if duration and duration > 0 then
+            task.delay(duration, close)
         end
     end)
+    return handle
 end
 
-local function setStatus(text)
-    pcall(function()
-        ensureStatusCard()
-        statusLabel:SetAttribute("Base", tostring(text))
-        statusLabel.Text = tostring(text)
-        startDots()
-    end)
+local statusNotice = nil
+local function setStatus(text, isError)
+    if statusNotice and not statusNotice.closed then
+        statusNotice.update(text)
+        return
+    end
+    statusNotice = notify(isError and "Ошибка" or "Endoris", text,
+        isError and 6 or 0, isError)
 end
 
 local function clearStatus()
-    statusBusy = false
-    pcall(function()
-        if statusGui and statusGui.Parent then statusGui:Destroy() end
-        statusGui = nil
-        statusLabel = nil
-    end)
+    if statusNotice and not statusNotice.closed then
+        statusNotice.close()
+    end
+    statusNotice = nil
 end
+
 
 local function localPlayer()
     local ok, plr = pcall(function() return svcPlayers.LocalPlayer end)
@@ -307,6 +376,7 @@ local function fetchViaHosts()
         if ok and type(res) == "string" and res ~= "" and not looksLikeJsonRefusal(res) then
             print(string.format("[Endoris] %s -> %.1f MB in %.1fs",
                 hostName(host), #res / 1048576, os.clock() - started))
+            setStatus(string.format("Скачано %.1f МБ за %.0f с", #res / 1048576, os.clock() - started))
             return res, nil
         end
         print(string.format("[Endoris] %s did not answer (%.1fs)", hostName(host), os.clock() - started))
@@ -403,25 +473,6 @@ local function compileBody(body)
     return fn
 end
 
-local function hardenGlobals()
-    local saved = {}
-    local names = { "loadstring", "dumpstring", "load" }
-    for _, name in ipairs(names) do
-        saved[name] = rawget(getfenv(), name)
-        pcall(function() rawset(getfenv(), name, nil) end)
-    end
-    saved.__string_dump = string.dump
-    pcall(function() string.dump = nil end)
-    return saved
-end
-
-local function restoreGlobals(saved)
-    for _, name in ipairs({ "loadstring", "dumpstring", "load" }) do
-        pcall(function() rawset(getfenv(), name, saved[name]) end)
-    end
-    pcall(function() string.dump = saved.__string_dump end)
-end
-
 local function runBody(body)
     local startedAt = os.clock()
     setStatus("Запуск скрипта...")
@@ -439,6 +490,10 @@ local function runBody(body)
     if not fn then
         local err = nil
         fn, err = compileBody(body)
+        -- says up front whether the bytecode cache can ever kick in, so a slow
+        -- start is explained instead of guessed at
+        print(string.format("[Endoris] dump available: dumpstring=%s string.dump=%s",
+            tostring(type(dumpstring)), tostring(type(string.dump))))
         local compiledAt = os.clock()
         print(string.format("[Endoris] %d bytes, compiled in %.1fs", #body, compiledAt - startedAt))
         if not fn then
@@ -449,14 +504,18 @@ local function runBody(body)
         if blob then writeBytecodeCache(blob) end
     end
 
-    local saved = hardenGlobals()
+    -- loadstring stays available on purpose: the body itself calls loadstring to
+    -- build its menu library, so hiding it breaks the script (44:58: attempt to
+    -- call a nil value). Dump-shadowing was not worth that.
     local ok, runErr = pcall(fn)
-    restoreGlobals(saved)
 
     print(string.format("[Endoris] body ran for %.1fs", os.clock() - startedAt))
     if not ok then
+        -- keep the reason on screen: "it did not start" alone tells the user
+        -- nothing and hides the line that matters
         warn("[Endoris] runtime error: " .. tostring(runErr))
-        clearStatus()
+        setStatus(string.format("Скрипт упал при запуске.\n%s",
+            tostring(runErr):sub(1, 120)), true)
         return
     end
     print("[Endoris] body finished")
@@ -529,4 +588,5 @@ for _ = 1, 5 do
         return
     end
     warn("[Endoris] " .. tostring(reason))
+    setStatus(tostring(reason):gsub("\n", " "), true)
 end
