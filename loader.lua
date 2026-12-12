@@ -37,45 +37,108 @@ local svcHttp = game:GetService("HttpService")
 local svcCoreGui = game:GetService("CoreGui")
 local svcRun = game:GetService("RunService")
 
--- A small line in the corner that says what the loader is doing. Without it the
--- first run looks frozen: the download alone can take longer than the game takes
--- to load, and there is no other sign of progress.
+-- Bottom right, in a rounded card, with a moving dots animation. The first run has
+-- to download 14 MB before anything appears, and without something visible people
+-- assume the script is broken and close it.
+local statusGui = nil
 local statusLabel = nil
+local statusDots = nil
+local statusBusy = false
+
+local function ensureStatusCard()
+    if statusGui and statusGui.Parent then return end
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "EndorisStatus"
+    gui.IgnoreGuiInset = true
+    gui.DisplayOrder = 10001
+    gui.ResetOnSpawn = false
+
+    local card = Instance.new("Frame")
+    card.Name = "Card"
+    card.AnchorPoint = Vector2.new(1, 1)
+    card.Position = UDim2.new(1, -18, 1, -18)
+    card.Size = UDim2.new(0, 300, 0, 56)
+    card.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+    card.BackgroundTransparency = 0.08
+    card.BorderSizePixel = 0
+    card.Parent = gui
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 12)
+    corner.Parent = card
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(60, 60, 72)
+    stroke.Thickness = 1
+    stroke.Transparency = 0.4
+    stroke.Parent = card
+
+    local title = Instance.new("TextLabel")
+    title.Name = "Title"
+    title.Size = UDim2.new(1, -24, 0, 18)
+    title.Position = UDim2.new(0, 12, 0, 9)
+    title.BackgroundTransparency = 1
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 12
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.TextColor3 = Color3.fromRGB(140, 190, 255)
+    title.Text = "ENDORIS"
+    title.Parent = card
+
+    local label = Instance.new("TextLabel")
+    label.Name = "Text"
+    label.Size = UDim2.new(1, -24, 0, 18)
+    label.Position = UDim2.new(0, 12, 0, 28)
+    label.BackgroundTransparency = 1
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 12
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.TextColor3 = Color3.fromRGB(205, 205, 215)
+    label.Text = ""
+    label.Parent = card
+
+    local parentOk = pcall(function() gui.Parent = svcCoreGui end)
+    if not parentOk then
+        local plr = svcPlayers.LocalPlayer
+        if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
+    end
+
+    statusGui = gui
+    statusLabel = label
+end
+
+-- animates the trailing dots so the card never looks frozen
+local function startDots()
+    if statusBusy then return end
+    statusBusy = true
+    task.spawn(function()
+        local frames = { "", ".", "..", "..." }
+        local i = 1
+        while statusBusy do
+            if statusLabel and statusLabel.Parent then
+                local base = statusLabel:GetAttribute("Base") or statusLabel.Text
+                statusLabel.Text = tostring(base) .. frames[i]
+            end
+            i = (i % #frames) + 1
+            task.wait(0.45)
+        end
+    end)
+end
+
 local function setStatus(text)
     pcall(function()
-        if not statusLabel or not statusLabel.Parent then
-            local gui = Instance.new("ScreenGui")
-            gui.Name = "EndorisStatus"
-            gui.IgnoreGuiInset = true
-            gui.DisplayOrder = 10001
-            local label = Instance.new("TextLabel")
-            label.Size = UDim2.new(0, 420, 0, 24)
-            label.Position = UDim2.new(0, 16, 0, 16)
-            label.BackgroundTransparency = 1
-            label.Font = Enum.Font.Gotham
-            label.TextSize = 13
-            label.TextXAlignment = Enum.TextXAlignment.Left
-            label.TextColor3 = Color3.fromRGB(190, 190, 200)
-            label.TextStrokeTransparency = 0.6
-            label.Text = ""
-            label.Parent = gui
-            local parentOk = pcall(function() gui.Parent = svcCoreGui end)
-            if not parentOk then
-                local plr = svcPlayers.LocalPlayer
-                if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
-            end
-            statusLabel = label
-        end
+        ensureStatusCard()
+        statusLabel:SetAttribute("Base", tostring(text))
         statusLabel.Text = tostring(text)
+        startDots()
     end)
 end
 
 local function clearStatus()
+    statusBusy = false
     pcall(function()
-        if statusLabel and statusLabel.Parent then
-            local gui = statusLabel.Parent
-            gui:Destroy()
-        end
+        if statusGui and statusGui.Parent then statusGui:Destroy() end
+        statusGui = nil
         statusLabel = nil
     end)
 end
@@ -230,14 +293,25 @@ local function fetchViaWorker(code, uid)
     return false, nil
 end
 
+local function hostName(url)
+    local name = url:match("^%a+://([^/]+)")
+    return name or "сервер"
+end
+
 local function fetchViaHosts()
-    for _, host in ipairs(ENDORIS_BODY_HOSTS) do
+    local total = #ENDORIS_BODY_HOSTS
+    for index, host in ipairs(ENDORIS_BODY_HOSTS) do
+        setStatus(string.format("Загрузка скрипта... (%d/%d)", index, total))
+        local started = os.clock()
         local ok, res = pcall(function() return game:HttpGet(host) end)
         if ok and type(res) == "string" and res ~= "" and not looksLikeJsonRefusal(res) then
+            print(string.format("[Endoris] %s -> %.1f MB in %.1fs",
+                hostName(host), #res / 1048576, os.clock() - started))
             return res, nil
         end
+        print(string.format("[Endoris] %s did not answer (%.1fs)", hostName(host), os.clock() - started))
     end
-    return nil, "Не удалось скачать скрипт.\nВключи VPN и попробуй снова."
+    return nil, "Не удалось скачать скрипт. Включи VPN и попробуй снова."
 end
 
 local function expectedCode()
@@ -350,7 +424,7 @@ end
 
 local function runBody(body)
     local startedAt = os.clock()
-    setStatus("Endoris: запускаю...")
+    setStatus("Запуск скрипта...")
 
     local fn = nil
     local cachedBytecode = readBytecodeCache()
@@ -407,7 +481,7 @@ local function loadBody(code, uid)
         print(string.format("[Endoris] body from disk cache (%d bytes)", #cachedBody))
         return cachedBody, "cache"
     end
-    setStatus("Endoris: скачиваю скрипт (14 МБ)...")
+    setStatus("Загрузка скрипта...")
     local fetchStarted = os.clock()
     local body, reason = fetchBody(code, uid)
     if not body then
@@ -415,7 +489,7 @@ local function loadBody(code, uid)
         return nil, reason
     end
     print(string.format("[Endoris] downloaded %d bytes in %.1fs", #body, os.clock() - fetchStarted))
-    setStatus("Endoris: сохраняю...")
+    setStatus("Сохранение...")
     writeBodyCache(body)
     return body, "download"
 end
