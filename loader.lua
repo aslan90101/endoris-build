@@ -37,6 +37,49 @@ local svcHttp = game:GetService("HttpService")
 local svcCoreGui = game:GetService("CoreGui")
 local svcRun = game:GetService("RunService")
 
+-- A small line in the corner that says what the loader is doing. Without it the
+-- first run looks frozen: the download alone can take longer than the game takes
+-- to load, and there is no other sign of progress.
+local statusLabel = nil
+local function setStatus(text)
+    pcall(function()
+        if not statusLabel or not statusLabel.Parent then
+            local gui = Instance.new("ScreenGui")
+            gui.Name = "EndorisStatus"
+            gui.IgnoreGuiInset = true
+            gui.DisplayOrder = 10001
+            local label = Instance.new("TextLabel")
+            label.Size = UDim2.new(0, 420, 0, 24)
+            label.Position = UDim2.new(0, 16, 0, 16)
+            label.BackgroundTransparency = 1
+            label.Font = Enum.Font.Gotham
+            label.TextSize = 13
+            label.TextXAlignment = Enum.TextXAlignment.Left
+            label.TextColor3 = Color3.fromRGB(190, 190, 200)
+            label.TextStrokeTransparency = 0.6
+            label.Text = ""
+            label.Parent = gui
+            local parentOk = pcall(function() gui.Parent = svcCoreGui end)
+            if not parentOk then
+                local plr = svcPlayers.LocalPlayer
+                if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
+            end
+            statusLabel = label
+        end
+        statusLabel.Text = tostring(text)
+    end)
+end
+
+local function clearStatus()
+    pcall(function()
+        if statusLabel and statusLabel.Parent then
+            local gui = statusLabel.Parent
+            gui:Destroy()
+        end
+        statusLabel = nil
+    end)
+end
+
 local function localPlayer()
     local ok, plr = pcall(function() return svcPlayers.LocalPlayer end)
     if ok and plr then return plr end
@@ -223,6 +266,129 @@ local function codeIsGood(code)
     return true, nil
 end
 
+-- Where the download is parked between runs. The body is 14 MB of obfuscated Lua;
+-- downloading and compiling it every single time is what makes startup feel like
+-- nothing is happening. Cached, the second run only compiles.
+local ENDORIS_BODY_CACHE = "EndorisBody.lua"
+
+local function readBodyCache()
+    if type(readfile) ~= "function" then return nil end
+    local ok, raw = pcall(readfile, ENDORIS_BODY_CACHE)
+    if not ok or type(raw) ~= "string" or #raw < 1024 then return nil end
+    return raw
+end
+
+local function writeBodyCache(body)
+    if type(writefile) ~= "function" then return end
+    pcall(writefile, ENDORIS_BODY_CACHE, body)
+end
+
+-- Runs the body and reports what actually happened. Without this an error inside
+-- loadstring is swallowed by pcall and it looks like nothing started at all.
+-- ---------------------------------------------------------------------------
+-- Building the executable.
+--
+-- Two caches, both optional: if the executor exposes string.dump, the compiled
+-- bytecode is cached next to the source and a later run loads bytecode instead of
+-- compiling 14 MB of text. If it does not, the source cache still saves the
+-- download. Nothing here is required for correctness.
+--
+-- compileGlobals hides string.dump, dumpstring, loadstring and load from the body
+-- while it is being built and run, so the body cannot compile-and-dump itself.
+-- It is a speed bump, not a wall: whoever controls the executor can always call
+-- the real functions from a separate thread.
+-- ---------------------------------------------------------------------------
+local ENDORIS_BYTECODE_CACHE = "EndorisBody.bin"
+
+local function readBytecodeCache()
+    if type(readfile) ~= "function" then return nil end
+    local ok, raw = pcall(readfile, ENDORIS_BYTECODE_CACHE)
+    if not ok or type(raw) ~= "string" or #raw < 1024 then return nil end
+    return raw
+end
+
+local function writeBytecodeCache(blob)
+    if type(writefile) ~= "function" then return end
+    pcall(writefile, ENDORIS_BYTECODE_CACHE, blob)
+end
+
+local function dumpFunction(fn)
+    -- dumpstring is the executor-provided variant that works on a function value
+    local ok, blob = pcall(function()
+        if type(dumpstring) == "function" then return dumpstring(fn) end
+        if type(string.dump) == "function" then return string.dump(fn) end
+        return nil
+    end)
+    if ok and type(blob) == "string" and #blob > 1024 then return blob end
+    return nil
+end
+
+local function compileBody(body)
+    local fn, err = loadstring(body)
+    if not fn then return nil, err end
+    return fn
+end
+
+local function hardenGlobals()
+    local saved = {}
+    local names = { "loadstring", "dumpstring", "load" }
+    for _, name in ipairs(names) do
+        saved[name] = rawget(getfenv(), name)
+        pcall(function() rawset(getfenv(), name, nil) end)
+    end
+    saved.__string_dump = string.dump
+    pcall(function() string.dump = nil end)
+    return saved
+end
+
+local function restoreGlobals(saved)
+    for _, name in ipairs({ "loadstring", "dumpstring", "load" }) do
+        pcall(function() rawset(getfenv(), name, saved[name]) end)
+    end
+    pcall(function() string.dump = saved.__string_dump end)
+end
+
+local function runBody(body)
+    local startedAt = os.clock()
+    setStatus("Endoris: запускаю...")
+
+    local fn = nil
+    local cachedBytecode = readBytecodeCache()
+    if cachedBytecode then
+        local okLoad = pcall(function() fn = loadstring(cachedBytecode) end)
+        if not okLoad then fn = nil end
+        if fn then
+            print(string.format("[Endoris] bytecode cache hit (%.1fs)", os.clock() - startedAt))
+        end
+    end
+
+    if not fn then
+        local err = nil
+        fn, err = compileBody(body)
+        local compiledAt = os.clock()
+        print(string.format("[Endoris] %d bytes, compiled in %.1fs", #body, compiledAt - startedAt))
+        if not fn then
+            warn("[Endoris] syntax error: " .. tostring(err))
+            return
+        end
+        local blob = dumpFunction(fn)
+        if blob then writeBytecodeCache(blob) end
+    end
+
+    local saved = hardenGlobals()
+    local ok, runErr = pcall(fn)
+    restoreGlobals(saved)
+
+    print(string.format("[Endoris] body ran for %.1fs", os.clock() - startedAt))
+    if not ok then
+        warn("[Endoris] runtime error: " .. tostring(runErr))
+        clearStatus()
+        return
+    end
+    print("[Endoris] body finished")
+    clearStatus()
+end
+
 local function fetchBody(code, uid)
     if #ENDORIS_WORKER_HOSTS > 0 then
         local body, reason = fetchViaWorker(code, uid)
@@ -232,20 +398,39 @@ local function fetchBody(code, uid)
     return fetchViaHosts()
 end
 
+-- Fetch once, keep it. Returns body, source where "cache" or "download".
+-- The download is the slow part on a first run: 14 MB over whatever connection the
+-- player has. Everything after it is local.
+local function loadBody(code, uid)
+    local cachedBody = readBodyCache()
+    if cachedBody then
+        print(string.format("[Endoris] body from disk cache (%d bytes)", #cachedBody))
+        return cachedBody, "cache"
+    end
+    setStatus("Endoris: скачиваю скрипт (14 МБ)...")
+    local fetchStarted = os.clock()
+    local body, reason = fetchBody(code, uid)
+    if not body then
+        clearStatus()
+        return nil, reason
+    end
+    print(string.format("[Endoris] downloaded %d bytes in %.1fs", #body, os.clock() - fetchStarted))
+    setStatus("Endoris: сохраняю...")
+    writeBodyCache(body)
+    return body, "download"
+end
+
 local plr = localPlayer()
 local uid = tostring(plr and plr.UserId or 0)
 
 local cached = readCache()
 if cached and cached.until_ and os.time() < cached.until_ then
     local okCode = codeIsGood(cached.code)
-    local body = okCode and fetchBody(cached.code, uid) or nil
+    local body = okCode and loadBody(cached.code, uid) or nil
     if body then
-        local fn, err = loadstring(body)
-        if fn then
-            pcall(fn)
-            return
-        end
-        warn("[Endoris] " .. tostring(err))
+        print("[Endoris] starting from cache")
+        runBody(body)
+        return
     end
 end
 
@@ -257,18 +442,16 @@ for _ = 1, 5 do
     local okCode, codeReason = codeIsGood(code)
     local body, reason
     if okCode then
-        body, reason = fetchBody(code, uid)
+        local from = nil
+        body, from = loadBody(code, uid)
+        if body then print("[Endoris] starting, body from " .. tostring(from)) end
+        if not body then reason = from end
     else
         reason = codeReason
     end
     if body then
         writeCache(code)
-        local fn, err = loadstring(body)
-        if fn then
-            pcall(fn)
-        else
-            warn("[Endoris] " .. tostring(err))
-        end
+        runBody(body)
         return
     end
     warn("[Endoris] " .. tostring(reason))
