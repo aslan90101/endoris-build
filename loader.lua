@@ -36,24 +36,34 @@ local svcPlayers = game:GetService("Players")
 local svcHttp = game:GetService("HttpService")
 local svcCoreGui = game:GetService("CoreGui")
 local svcRun = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
--- Notifications in the same shape as the in-script ones: a 300px stack pinned to
--- the bottom right, dark card, 10px corners, hairline border, title over a
--- description, sliding in from the right and closing itself. The very first thing
--- a buyer sees is the download, so it should look like part of the product rather
--- than debug text.
+-- Notifications, copied from the script's own library:Notification (2new.lua line
+-- 1425) so they are indistinguishable from the ones the script shows later.
+-- Same 300px stack bottom right, GroupBg #1A1A1A, 10px corners, BorderSoft #333333
+-- hairline, GothamBold 13 white title at 12,10 and muted 12 body at 12,28, close
+-- cross top right, slide in from x+20 over 0.3s, slide out to x+40 over 0.25s.
 local notifyGui = nil
 local notifyList = nil
 local activeNotices = {}
 
-local NOTIFY_COLOR = {
-    bg = Color3.fromRGB(24, 24, 30),
-    border = Color3.fromRGB(58, 58, 70),
-    title = Color3.fromRGB(238, 238, 244),
-    desc = Color3.fromRGB(150, 150, 162),
-    accent = Color3.fromRGB(90, 150, 250),
-    error = Color3.fromRGB(232, 90, 90),
+local NC = {
+    groupBg = Color3.fromRGB(26, 26, 26),
+    borderSoft = Color3.fromRGB(51, 51, 51),
+    textMuted = Color3.fromRGB(136, 136, 136),
+    textMain = Color3.fromRGB(224, 224, 224),
+    white = Color3.new(1, 1, 1),
 }
+
+local function tweenTo(obj, props, time, style, dir)
+    pcall(function()
+        local info = TweenInfo.new(time or 0.2, style or Enum.EasingStyle.Quad,
+            dir or Enum.EasingDirection.Out)
+        local t = TweenService:Create(obj, info, props)
+        t:Play()
+        return t
+    end)
+end
 
 local function ensureNotifyGui()
     if notifyGui and notifyGui.Parent and notifyList and notifyList.Parent then return end
@@ -89,71 +99,50 @@ local function ensureNotifyGui()
     notifyList = container
 end
 
--- Returns the card's Close function so a notice can be updated or retired early.
-local function notify(title, description, duration, isError)
+-- Width comes from the container (300) and the text inset is 24 on each side, the
+-- same 276 the script measures against.
+local function measureHeight(text)
+    local height = 30
+    pcall(function()
+        local bounds = game:GetService("TextService"):GetTextSize(
+            tostring(text or ""), 12, Enum.Font.Gotham, Vector2.new(276, 1000))
+        if bounds then height = math.max(18, math.ceil(bounds.Y)) end
+    end)
+    return math.clamp(38 + height, 60, 220)
+end
+
+local function notify(title, description, duration)
     local handle = { closed = false }
+
     pcall(function()
         ensureNotifyGui()
-        local accent = isError and NOTIFY_COLOR.error or NOTIFY_COLOR.accent
+        local rawTitle = tostring(title or "Уведомление")
+        local rawText = tostring(description or "")
+        local frameHeight = measureHeight(rawText)
 
         local slot = Instance.new("Frame")
         slot.Name = "NotifySlot"
-        slot.Size = UDim2.new(1, 0, 0, 66)
+        slot.Size = UDim2.new(1, 0, 0, frameHeight)
         slot.BackgroundTransparency = 1
         slot.ClipsDescendants = false
         slot.Parent = notifyList
 
-        local card = Instance.new("Frame")
-        card.Name = "Notify"
-        card.Size = UDim2.new(1, 0, 1, 0)
-        card.Position = UDim2.new(1, 20, 0, 0)
-        card.BackgroundColor3 = NOTIFY_COLOR.bg
-        card.BorderSizePixel = 0
-        card.Parent = slot
+        local frame = Instance.new("Frame")
+        frame.Name = "Notify"
+        frame.Size = UDim2.new(1, 0, 1, 0)
+        frame.Position = UDim2.new(1, 20, 0, 0)
+        frame.BackgroundColor3 = NC.groupBg
+        frame.BorderSizePixel = 0
+        frame.Parent = slot
 
         local corner = Instance.new("UICorner")
         corner.CornerRadius = UDim.new(0, 10)
-        corner.Parent = card
+        corner.Parent = frame
 
         local stroke = Instance.new("UIStroke")
-        stroke.Color = NOTIFY_COLOR.border
+        stroke.Color = NC.borderSoft
         stroke.Thickness = 1
-        stroke.Parent = card
-
-        local bar = Instance.new("Frame")
-        bar.Size = UDim2.new(0, 3, 1, -20)
-        bar.Position = UDim2.new(0, 0, 0, 10)
-        bar.BackgroundColor3 = accent
-        bar.BorderSizePixel = 0
-        bar.Parent = card
-        local barCorner = Instance.new("UICorner")
-        barCorner.CornerRadius = UDim.new(1, 0)
-        barCorner.Parent = bar
-
-        local titleLabel = Instance.new("TextLabel")
-        titleLabel.Size = UDim2.new(1, -30, 0, 18)
-        titleLabel.Position = UDim2.new(0, 14, 0, 12)
-        titleLabel.BackgroundTransparency = 1
-        titleLabel.Font = Enum.Font.GothamBold
-        titleLabel.TextSize = 13
-        titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        titleLabel.TextColor3 = NOTIFY_COLOR.title
-        titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-        titleLabel.Text = tostring(title)
-        titleLabel.Parent = card
-
-        local descLabel = Instance.new("TextLabel")
-        descLabel.Size = UDim2.new(1, -30, 0, 26)
-        descLabel.Position = UDim2.new(0, 14, 0, 32)
-        descLabel.BackgroundTransparency = 1
-        descLabel.Font = Enum.Font.Gotham
-        descLabel.TextSize = 12
-        descLabel.TextXAlignment = Enum.TextXAlignment.Left
-        descLabel.TextYAlignment = Enum.TextYAlignment.Top
-        descLabel.TextWrapped = true
-        descLabel.TextColor3 = NOTIFY_COLOR.desc
-        descLabel.Text = tostring(description or "")
-        descLabel.Parent = card
+        stroke.Parent = frame
 
         local function close()
             if handle.closed then return end
@@ -165,32 +154,82 @@ local function notify(title, description, duration, isError)
                 end
             end
             pcall(function()
-                card:TweenPosition(UDim2.new(1, 40, 0, 0), Enum.EasingDirection.In,
-                    Enum.EasingStyle.Quad, 0.25, true)
+                tweenTo(frame, { Position = UDim2.new(1, 40, 0, 0) }, 0.25)
             end)
             task.delay(0.26, function()
                 pcall(function() if slot and slot.Parent then slot:Destroy() end end)
             end)
         end
 
-        function handle.update(newDesc)
-            pcall(function() descLabel.Text = tostring(newDesc or "") end)
+        local closeBtn = Instance.new("TextButton")
+        closeBtn.Name = "Close"
+        closeBtn.Size = UDim2.new(0, 20, 0, 20)
+        closeBtn.Position = UDim2.new(1, -24, 0, 8)
+        closeBtn.BackgroundTransparency = 1
+        closeBtn.Font = Enum.Font.GothamBold
+        closeBtn.TextSize = 14
+        closeBtn.Text = "✕"
+        closeBtn.TextColor3 = NC.textMuted
+        closeBtn.AutoButtonColor = false
+        closeBtn.Parent = frame
+        closeBtn.MouseEnter:Connect(function()
+            pcall(function() tweenTo(closeBtn, { TextColor3 = NC.white }, 0.1) end)
+        end)
+        closeBtn.MouseLeave:Connect(function()
+            pcall(function() tweenTo(closeBtn, { TextColor3 = NC.textMuted }, 0.1) end)
+        end)
+        closeBtn.MouseButton1Click:Connect(close)
+
+        local titleLabel = Instance.new("TextLabel")
+        titleLabel.Name = "Title"
+        titleLabel.Size = UDim2.new(1, -40, 0, 16)
+        titleLabel.Position = UDim2.new(0, 12, 0, 10)
+        titleLabel.BackgroundTransparency = 1
+        titleLabel.Font = Enum.Font.GothamBold
+        titleLabel.TextSize = 13
+        titleLabel.Text = rawTitle
+        titleLabel.TextColor3 = NC.white
+        titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+        titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        titleLabel.Parent = frame
+
+        local textLabel = Instance.new("TextLabel")
+        textLabel.Name = "Text"
+        textLabel.Size = UDim2.new(1, -24, 1, -34)
+        textLabel.Position = UDim2.new(0, 12, 0, 28)
+        textLabel.BackgroundTransparency = 1
+        textLabel.Font = Enum.Font.Gotham
+        textLabel.TextSize = 12
+        textLabel.Text = rawText
+        textLabel.TextColor3 = NC.textMuted
+        textLabel.TextXAlignment = Enum.TextXAlignment.Left
+        textLabel.TextYAlignment = Enum.TextYAlignment.Top
+        textLabel.TextWrapped = true
+        textLabel.Parent = frame
+
+        function handle.update(newText)
+            pcall(function()
+                textLabel.Text = tostring(newText or "")
+                slot.Size = UDim2.new(1, 0, 0, measureHeight(newText))
+            end)
         end
         handle.close = close
 
         table.insert(activeNotices, slot)
-        while #activeNotices > 4 do
+        while #activeNotices > 6 do
             local oldest = table.remove(activeNotices, 1)
             pcall(function() if oldest and oldest.Parent then oldest:Destroy() end end)
         end
 
-        card:TweenPosition(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.Out,
-            Enum.EasingStyle.Quad, 0.3, true)
+        pcall(function()
+            tweenTo(frame, { Position = UDim2.new(0, 0, 0, 0) }, 0.3)
+        end)
 
         if duration and duration > 0 then
-            task.delay(duration, close)
+            task.delay(math.max(duration, 0.5), close)
         end
     end)
+
     return handle
 end
 
@@ -200,8 +239,7 @@ local function setStatus(text, isError)
         statusNotice.update(text)
         return
     end
-    statusNotice = notify(isError and "Ошибка" or "Endoris", text,
-        isError and 6 or 0, isError)
+    statusNotice = notify(isError and "Ошибка" or "Endoris", text, isError and 8 or 0)
 end
 
 local function clearStatus()
