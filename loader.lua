@@ -37,6 +37,7 @@ local svcHttp = game:GetService("HttpService")
 local svcCoreGui = game:GetService("CoreGui")
 local svcRun = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local svcUserInput = game:GetService("UserInputService")
 
 -- Notifications, copied from the script's own library:Notification (2new.lua line
 -- 1425) so they are indistinguishable from the ones the script shows later.
@@ -296,14 +297,54 @@ local function readCache()
     if type(readfile) ~= "function" then return nil end
     local ok, raw = pcall(readfile, ENDORIS_CACHE)
     if not ok or type(raw) ~= "string" then return nil end
-    local code, until_ = raw:match("^(%S+)%s+(%d+)")
-    if not code or not until_ then return nil end
-    return { code = code, until_ = tonumber(until_) }
+    local code, tag = raw:match("^(%S+)%s+(%S+)")
+    if not code or not tag then return nil end
+    return { code = code, tag = tag }
 end
 
-local function writeCache(code)
+local function writeCache(code, tag)
     if type(writefile) ~= "function" then return end
-    pcall(writefile, ENDORIS_CACHE, string.format("%s %d", code, os.time() + 6 * 3600))
+    -- the tag records which gist value this code was accepted under, so a later
+    -- run can tell whether you have posted something new
+    local stamp = tostring(tag or os.time()):gsub("%s", "_")
+    pcall(writefile, ENDORIS_CACHE, string.format("%s %s", code, stamp))
+end
+
+-- Same trick the menu uses (3PC.lua showMenuCursor): a Modal button and
+-- MouseBehavior.Default, so the real cursor appears and can be moved while the
+-- box is open. Without it the mouse stays locked to camera-move and the field
+-- cannot be clicked.
+local modalButton = nil
+
+local function showCursor()
+    pcall(function()
+        if not modalButton then
+            modalButton = Instance.new("TextButton")
+            modalButton.Text = ""
+            modalButton.Size = UDim2.new(0, 1, 0, 1)
+            modalButton.BackgroundTransparency = 1
+            modalButton.AutoButtonColor = false
+        end
+        local parentOk = pcall(function() modalButton.Parent = svcCoreGui end)
+        if not parentOk then
+            local plr = svcPlayers.LocalPlayer
+            if plr then pcall(function() modalButton.Parent = plr:WaitForChild("PlayerGui") end) end
+        end
+        modalButton.Modal = true
+        svcUserInput.MouseBehavior = Enum.MouseBehavior.Default
+        svcUserInput.MouseIconEnabled = true
+    end)
+end
+
+local function hideCursor()
+    pcall(function()
+        if modalButton then
+            modalButton.Modal = false
+            modalButton.Parent = nil
+        end
+        svcUserInput.MouseBehavior = Enum.MouseBehavior.Default
+        svcUserInput.MouseIconEnabled = true
+    end)
 end
 
 local function showFrame(titleText, bodyText)
@@ -379,10 +420,52 @@ local function showFrame(titleText, bodyText)
     buttonCorner.CornerRadius = UDim.new(0, 6)
     buttonCorner.Parent = button
 
+    -- close: destroys the box and returns nothing, which the caller treats as "do
+    -- not run" - closing the loader means no script, no download
+    local cancelBtn = Instance.new("TextButton")
+    cancelBtn.Name = "Close"
+    cancelBtn.Size = UDim2.new(0, 24, 0, 24)
+    cancelBtn.Position = UDim2.new(1, -30, 0, 6)
+    cancelBtn.BackgroundTransparency = 1
+    cancelBtn.Text = ""
+    cancelBtn.AutoButtonColor = false
+    cancelBtn.Parent = frame
+    for _, rotation in ipairs({ 45, -45 }) do
+        local bar = Instance.new("Frame")
+        bar.Size = UDim2.new(0, 11, 0, 1)
+        bar.AnchorPoint = Vector2.new(0.5, 0.5)
+        bar.Position = UDim2.new(0.5, 0, 0.5, 0)
+        bar.Rotation = rotation
+        bar.BackgroundColor3 = NC.textMuted
+        bar.BorderSizePixel = 0
+        bar.Parent = cancelBtn
+    end
+
     local answer = nil
+    local cancelled = false
+
     button.MouseButton1Click:Connect(function() answer = box.Text end)
     box.FocusLost:Connect(function(enter)
         if enter then answer = box.Text end
+    end)
+
+    cancelBtn.MouseButton1Click:Connect(function()
+        cancelled = true
+        answer = nil
+    end)
+    cancelBtn.MouseEnter:Connect(function()
+        pcall(function()
+            for _, bar in ipairs(cancelBtn:GetChildren()) do
+                if bar:IsA("Frame") then tweenTo(bar, { BackgroundColor3 = NC.white }, 0.1) end
+            end
+        end)
+    end)
+    cancelBtn.MouseLeave:Connect(function()
+        pcall(function()
+            for _, bar in ipairs(cancelBtn:GetChildren()) do
+                if bar:IsA("Frame") then tweenTo(bar, { BackgroundColor3 = NC.textMuted }, 0.1) end
+            end
+        end)
     end)
 
     local parentOk = pcall(function() gui.Parent = svcCoreGui end)
@@ -390,13 +473,16 @@ local function showFrame(titleText, bodyText)
         local plr = svcPlayers.LocalPlayer
         if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
     end
+    showCursor()
 
     local deadline = os.clock() + 120
-    while answer == nil and os.clock() < deadline do
+    while not cancelled and answer == nil and os.clock() < deadline do
         task.wait(0.1)
     end
+    hideCursor()
     pcall(function() gui:Destroy() end)
-    return answer
+    if cancelled then return nil, true end
+    return answer, false
 end
 
 local function reasonText(reason)
@@ -481,7 +567,9 @@ local function codeIsGood(code)
     if code:upper() ~= expected then
         return false, "Код не подошёл.\nВозьми актуальный в канале."
     end
-    return true, nil
+    -- third result is the value the gist holds right now, which the caller stores
+    -- beside the code so a later run can tell the gist has moved on
+    return true, nil, expected
 end
 
 -- Where the download is parked between runs. The body is 14 MB of obfuscated Lua;
@@ -630,23 +718,36 @@ end
 local plr = localPlayer()
 local uid = tostring(plr and plr.UserId or 0)
 
+-- Saved code reuse, with no timer. The code is only taken from the file while it
+-- still matches what the gist holds; posting a new code there invalidates it and
+-- the input box comes back on its own.
 local cached = readCache()
-if cached and cached.until_ and os.time() < cached.until_ then
-    local okCode = codeIsGood(cached.code)
-    local body = okCode and loadBody(cached.code, uid) or nil
-    if body then
-        print("[Endoris] starting from cache")
-        runBody(body)
-        return
+if cached then
+    local okCode, _, liveTag = codeIsGood(cached.code)
+    if okCode then
+        local body = loadBody(cached.code, uid)
+        if body then
+            print("[Endoris] saved code still valid, starting")
+            writeCache(cached.code, liveTag)
+            runBody(body)
+            return
+        end
+    else
+        print("[Endoris] saved code no longer matches the gist, asking again")
     end
 end
 
 for _ = 1, 5 do
-    local code = showFrame("Endoris", "Введи код из канала")
+    local code, wasCancelled = showFrame("Endoris", "Введи код из канала")
+    if wasCancelled then
+        -- the box was closed on purpose: stop here, nothing is downloaded or run
+        print("[Endoris] closed by user")
+        return
+    end
     if not code or code == "" then
         return
     end
-    local okCode, codeReason = codeIsGood(code)
+    local okCode, codeReason, liveTag = codeIsGood(code)
     local body, reason
     if okCode then
         local from = nil
@@ -657,7 +758,7 @@ for _ = 1, 5 do
         reason = codeReason
     end
     if body then
-        writeCache(code)
+        writeCache(code, liveTag)
         runBody(body)
         return
     end
