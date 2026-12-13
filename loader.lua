@@ -558,6 +558,55 @@ local function showFrame(titleText, bodyText)
     box.FocusLost:Connect(function(enter)
         if enter then answer = box.Text end
     end)
+    -- Drag the window by its background, the way a title bar works. The input
+    -- service delta is used instead of the mouse position, so the window follows
+    -- the cursor even though the cursor was just freed from camera capture.
+    local dragging = false
+    local dragStart = nil
+    local dragOrigin = nil
+
+    -- A press that lands on the field, the button or the cross belongs to them, so
+    -- the window must not move. The hit test is done on rectangles rather than on
+    -- event order, because which of two overlapping gui objects sees the press
+    -- first is not something worth depending on.
+    local function insideControl(pos)
+        for _, control in ipairs({ box, button, cancelBtn }) do
+            local ok, hit = pcall(function()
+                local at = control.AbsolutePosition
+                local sz = control.AbsoluteSize
+                return pos.X >= at.X and pos.X <= at.X + sz.X
+                    and pos.Y >= at.Y and pos.Y <= at.Y + sz.Y
+            end)
+            if ok and hit then return true end
+        end
+        return false
+    end
+
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1
+            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        if insideControl(input.Position) then return end
+        dragging = true
+        dragStart = input.Position
+        dragOrigin = frame.Position
+    end)
+
+    frame.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+
+    local dragConn = svcUserInput.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement
+            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(
+            dragOrigin.X.Scale, dragOrigin.X.Offset + delta.X,
+            dragOrigin.Y.Scale, dragOrigin.Y.Offset + delta.Y)
+    end)
 
     cancelBtn.MouseButton1Click:Connect(function()
         cancelled = true
@@ -600,6 +649,7 @@ local function showFrame(titleText, bodyText)
     while not cancelled and answer == nil and os.clock() < deadline do
         task.wait(0.1)
     end
+    if dragConn then pcall(function() dragConn:Disconnect() end) end
     stopCursor()
     pcall(function() gui:Destroy() end)
     if cancelled then return nil, true end
