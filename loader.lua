@@ -331,41 +331,103 @@ local function writeCache(code, tag)
     pcall(writefile, ENDORIS_CACHE, line)
 end
 
--- Same trick the menu uses (3PC.lua showMenuCursor): a Modal button and
--- MouseBehavior.Default, so the real cursor appears and can be moved while the
--- box is open. Without it the mouse stays locked to camera-move and the field
--- cannot be clicked.
+-- Cursor release while the box is open.
+--
+-- The menu does two separate things (3PC.lua showMenuCursor plus the render step
+-- it binds as ShamanCursorBind) and only the pair works. The Modal button frees the
+-- mouse from camera capture, and a per-frame render step keeps re-asserting the
+-- free state. Setting it once when the box opens is not enough: the game re-locks
+-- the mouse on its own every frame and simply overwrites it, which is why the
+-- cursor stayed stuck.
 local modalButton = nil
+local cursorActive = false
+local CURSOR_BIND = "EndorisCursorBind"
 
-local function showCursor()
+local function isHoldingRmb()
+    local ok, pressed = pcall(function()
+        return svcUserInput:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+    end)
+    return ok and pressed
+end
+
+-- while the mouse is blanked by the game the real cursor never appears, however
+-- free it is. Same check the menu makes.
+local function clearBlankIcon()
     pcall(function()
-        if not modalButton then
-            modalButton = Instance.new("TextButton")
-            modalButton.Text = ""
-            modalButton.Size = UDim2.new(0, 1, 0, 1)
-            modalButton.BackgroundTransparency = 1
-            modalButton.AutoButtonColor = false
+        local plr = svcPlayers.LocalPlayer
+        if not plr then return end
+        local m = plr:GetMouse()
+        if m and (m.Icon == "rbxasset://textures/Blank.png" or m.Icon == "rbxassetid://0") then
+            m.Icon = ""
         end
-        local parentOk = pcall(function() modalButton.Parent = svcCoreGui end)
-        if not parentOk then
-            local plr = svcPlayers.LocalPlayer
-            if plr then pcall(function() modalButton.Parent = plr:WaitForChild("PlayerGui") end) end
-        end
-        modalButton.Modal = true
-        svcUserInput.MouseBehavior = Enum.MouseBehavior.Default
-        svcUserInput.MouseIconEnabled = true
     end)
 end
 
-local function hideCursor()
+local function applyCursor()
+    -- with the right button held the player wants to turn the camera, and a modal
+    -- button blocks that, so step out of the way until it is released
+    if isHoldingRmb() then
+        if modalButton then pcall(function() modalButton.Modal = false end) end
+        return
+    end
+    if modalButton then pcall(function() modalButton.Modal = true end) end
     pcall(function()
-        if modalButton then
-            modalButton.Modal = false
-            modalButton.Parent = nil
+        if svcUserInput.MouseBehavior ~= Enum.MouseBehavior.Default then
+            svcUserInput.MouseBehavior = Enum.MouseBehavior.Default
         end
-        svcUserInput.MouseBehavior = Enum.MouseBehavior.Default
-        svcUserInput.MouseIconEnabled = true
+        if not svcUserInput.MouseIconEnabled then
+            svcUserInput.MouseIconEnabled = true
+        end
     end)
+    clearBlankIcon()
+end
+
+local function stopCursor()
+    cursorActive = false
+    pcall(function() svcRun:UnbindFromRenderStep(CURSOR_BIND) end)
+    if modalButton then
+        pcall(function() modalButton:Destroy() end)
+        modalButton = nil
+    end
+end
+
+local function startCursor(gui)
+    if not modalButton then
+        local btn = Instance.new("TextButton")
+        btn.Name = "Modal"
+        btn.Text = ""
+        btn.Size = UDim2.new(0, 1, 0, 1)
+        btn.Position = UDim2.new(0, 0, 0, 0)
+        btn.BackgroundTransparency = 1
+        btn.AutoButtonColor = false
+        btn.Active = false
+        btn.Selectable = false
+        btn.ZIndex = -999
+        btn.Modal = false
+        modalButton = btn
+    end
+    -- parented next to the box, exactly like the menu's own ModalElement
+    pcall(function() modalButton.Parent = gui end)
+
+    cursorActive = true
+    applyCursor()
+
+    pcall(function() svcRun:UnbindFromRenderStep(CURSOR_BIND) end)
+    local bound = pcall(function()
+        svcRun:BindToRenderStep(CURSOR_BIND, Enum.RenderPriority.Last.Value, function()
+            if cursorActive then applyCursor() end
+        end)
+    end)
+    if not bound then
+        -- a few executors refuse BindToRenderStep; a short loop is the fallback so
+        -- the cursor still gets released
+        task.spawn(function()
+            while cursorActive do
+                applyCursor()
+                task.wait(0.05)
+            end
+        end)
+    end
 end
 
 local function showFrame(titleText, bodyText)
@@ -494,13 +556,13 @@ local function showFrame(titleText, bodyText)
         local plr = svcPlayers.LocalPlayer
         if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
     end
-    showCursor()
+    startCursor(gui)
 
     local deadline = os.clock() + 120
     while not cancelled and answer == nil and os.clock() < deadline do
         task.wait(0.1)
     end
-    hideCursor()
+    stopCursor()
     pcall(function() gui:Destroy() end)
     if cancelled then return nil, true end
     return answer, false
