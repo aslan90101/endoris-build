@@ -30,7 +30,11 @@ local ENDORIS_CODE_SOURCES = {
 local ENDORIS_WORKER_HOSTS = {
     -- "https://lic.yourdomain.ru",
 }
-local ENDORIS_CACHE = "EndorisAccessCode.txt"
+-- The loader keeps its own file. The script carries a second gate that reads
+-- "EndorisAccessCode.txt" in its own format, and one file cannot serve two readers
+-- that disagree about what the second field means.
+local ENDORIS_CACHE = "EndorisLoaderCode.txt"
+local ENDORIS_GATE_CACHE = "EndorisAccessCode.txt"
 
 local svcPlayers = game:GetService("Players")
 local svcHttp = game:GetService("HttpService")
@@ -297,15 +301,11 @@ local function readCache()
     if type(readfile) ~= "function" then return nil end
     local ok, raw = pcall(readfile, ENDORIS_CACHE)
     if not ok or type(raw) ~= "string" then return nil end
-    -- three shapes are tolerated on purpose, and the last two are the ones that
-    -- matter: the script's own gate writes "code <unix seconds>" into this very
-    -- file when it accepts a code, so a saved-line reader that only understood
-    -- "bare code" would silently ignore every later run.
     local code, tag = raw:match("^(%S+)%s+(%S+)")
     if code and tag then
+        -- a numeric second field is a leftover from the script's timer format: it
+        -- says nothing about the gist, so it is dropped and the gist decides
         if not tonumber(tag) then return { code = code, tag = tag } end
-        -- a numeric second field is that gate's timer, not a gist value. It is
-        -- never trusted here: re-read the gist below and decide on that alone.
         return { code = code, tag = nil }
     end
     code = raw:match("^(%S+)%s*$")
@@ -313,21 +313,25 @@ local function readCache()
     return { code = code, tag = nil }
 end
 
+-- The body has its own gate, and it reads the old file in its own format: a code
+-- plus a unix time until which it trusts it. When that file does not match what it
+-- expects it asks for the code again, in its own blue window, right after the
+-- loader has already accepted one. Writing the line it expects, for a code that was
+-- just confirmed, is what keeps it silent. It still re-checks the code against the
+-- gist before trusting the line, so a stale entry cannot let anyone in.
+local function markGateAccepted(code)
+    if type(writefile) ~= "function" then return end
+    pcall(writefile, ENDORIS_GATE_CACHE,
+        string.format("%s %d", tostring(code), os.time() + 6 * 3600))
+end
+
 local function writeCache(code, tag)
     if type(writefile) ~= "function" then return end
-    -- no timer, no timestamp: a saved code is never taken on trust. What is kept
-    -- is the gist value it was accepted under, so the next run can tell whether
-    -- you have posted something new.
+    -- no timer: a saved code is never taken on trust. What is kept is the gist value
+    -- it was accepted under, so the next run can tell whether a new one was posted.
     local stamp = tostring(tag or ""):gsub("%s", "_")
     local line = tostring(code)
     if stamp ~= "" then line = line .. " " .. stamp end
-
-    -- The script carries its own copy of this gate, and that copy reads the very
-    -- same file with the old shape "code <unix seconds>". A bare code with no
-    -- second field therefore wipes its cache: it never matches its own pattern,
-    -- so its six hour shortcut can never fire. When the second field is a number
-    -- it is written as one in the past, which does the same thing and is still
-    -- parsed cleanly, so neither copy trips over a malformed file.
     pcall(writefile, ENDORIS_CACHE, line)
 end
 
@@ -397,6 +401,20 @@ local function stopCursor()
     if cursorIconConn then pcall(function() cursorIconConn:Disconnect() end) end
     cursorBehaviorConn = nil
     cursorIconConn = nil
+end
+
+-- Closing the box puts the mouse back the way the game had it, and does it exactly
+-- once: the render step and the property listeners are already gone by now, so
+-- nothing re-asserts the free state afterwards. This is the same pair the menu uses
+-- when it hides (hideMenuCursor), plus the LockCenter the game would apply on its own
+-- a moment later - doing it here means there is no frame where the pointer hangs in
+-- the middle of the screen.
+local function restoreCursorOnce()
+    stopCursor()
+    pcall(function()
+        svcUserInput.MouseIconEnabled = false
+        svcUserInput.MouseBehavior = Enum.MouseBehavior.LockCenter
+    end)
 end
 
 local function startCursor(gui)
@@ -666,7 +684,12 @@ local function showFrame(titleText, bodyText)
         task.wait(0.1)
     end
     for _, conn in ipairs(dragConns) do pcall(function() conn:Disconnect() end) end
-    stopCursor()
+    if cancelled then
+        -- the cross was pressed: give the mouse back to the game, once
+        restoreCursorOnce()
+    else
+        stopCursor()
+    end
     pcall(function() gui:Destroy() end)
     if cancelled then return nil, true end
     return answer, false
@@ -933,6 +956,7 @@ if cached then
         if body then
             print("[Endoris] saved code still valid, starting")
             writeCache(cached.code, liveTag)
+            markGateAccepted(cached.code)
             runBody(body)
             return
         end
@@ -963,6 +987,7 @@ for _ = 1, 5 do
     end
     if body then
         writeCache(code, liveTag)
+        markGateAccepted(code)
         runBody(body)
         return
     end
