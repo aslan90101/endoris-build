@@ -468,6 +468,7 @@ local function showFrame(titleText, bodyText)
     frame.Position = UDim2.new(0.5, -200, 0.5, -95)
     frame.BackgroundColor3 = NC.windowBg
     frame.BorderSizePixel = 0
+    frame.Active = true
     frame.Parent = gui
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 10)
@@ -558,47 +559,55 @@ local function showFrame(titleText, bodyText)
     box.FocusLost:Connect(function(enter)
         if enter then answer = box.Text end
     end)
-    -- Drag the window by its background, the way a title bar works. The input
-    -- service delta is used instead of the mouse position, so the window follows
-    -- the cursor even though the cursor was just freed from camera capture.
+    -- Drag the window by its background, the way a title bar works.
+    --
+    -- This listens to the user input service instead of to the frame itself. A
+    -- Frame does not receive mouse events at all unless Active is set, which is why
+    -- grabbing the background did nothing; and even with Active set, a press that
+    -- lands on the title or the body label is swallowed before it reaches the frame.
+    -- Watching the input service and testing the press against rectangles avoids
+    -- both problems, and the delta comes from the input rather than from the mouse
+    -- position so it stays correct while the cursor is free from camera capture.
     local dragging = false
     local dragStart = nil
     local dragOrigin = nil
 
-    -- A press that lands on the field, the button or the cross belongs to them, so
-    -- the window must not move. The hit test is done on rectangles rather than on
-    -- event order, because which of two overlapping gui objects sees the press
-    -- first is not something worth depending on.
+    local function inside(control, pos)
+        local ok, hit = pcall(function()
+            local at = control.AbsolutePosition
+            local sz = control.AbsoluteSize
+            return pos.X >= at.X and pos.X <= at.X + sz.X
+                and pos.Y >= at.Y and pos.Y <= at.Y + sz.Y
+        end)
+        return ok and hit
+    end
+
+    -- a press on the field, the button or the cross belongs to them
     local function insideControl(pos)
         for _, control in ipairs({ box, button, cancelBtn }) do
-            local ok, hit = pcall(function()
-                local at = control.AbsolutePosition
-                local sz = control.AbsoluteSize
-                return pos.X >= at.X and pos.X <= at.X + sz.X
-                    and pos.Y >= at.Y and pos.Y <= at.Y + sz.Y
-            end)
-            if ok and hit then return true end
+            if inside(control, pos) then return true end
         end
         return false
     end
 
-    frame.InputBegan:Connect(function(input)
+    local function isDragStart(input)
         if input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        if insideControl(input.Position) then return end
+            and input.UserInputType ~= Enum.UserInputType.Touch then return false end
+        if not inside(frame, input.Position) then return false end
+        if insideControl(input.Position) then return false end
+        return true
+    end
+
+    local dragConns = {}
+
+    table.insert(dragConns, svcUserInput.InputBegan:Connect(function(input)
+        if not isDragStart(input) then return end
         dragging = true
         dragStart = input.Position
         dragOrigin = frame.Position
-    end)
+    end))
 
-    frame.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-
-    local dragConn = svcUserInput.InputChanged:Connect(function(input)
+    table.insert(dragConns, svcUserInput.InputChanged:Connect(function(input)
         if not dragging then return end
         if input.UserInputType ~= Enum.UserInputType.MouseMovement
             and input.UserInputType ~= Enum.UserInputType.Touch then return end
@@ -606,7 +615,14 @@ local function showFrame(titleText, bodyText)
         frame.Position = UDim2.new(
             dragOrigin.X.Scale, dragOrigin.X.Offset + delta.X,
             dragOrigin.Y.Scale, dragOrigin.Y.Offset + delta.Y)
-    end)
+    end))
+
+    table.insert(dragConns, svcUserInput.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end))
 
     cancelBtn.MouseButton1Click:Connect(function()
         cancelled = true
@@ -649,7 +665,7 @@ local function showFrame(titleText, bodyText)
     while not cancelled and answer == nil and os.clock() < deadline do
         task.wait(0.1)
     end
-    if dragConn then pcall(function() dragConn:Disconnect() end) end
+    for _, conn in ipairs(dragConns) do pcall(function() conn:Disconnect() end) end
     stopCursor()
     pcall(function() gui:Destroy() end)
     if cancelled then return nil, true end
