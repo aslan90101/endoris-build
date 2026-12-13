@@ -341,6 +341,8 @@ end
 -- cursor stayed stuck.
 local modalButton = nil
 local cursorActive = false
+local cursorBehaviorConn = nil
+local cursorIconConn = nil
 local CURSOR_BIND = "EndorisCursorBind"
 
 local function isHoldingRmb()
@@ -384,11 +386,17 @@ end
 
 local function stopCursor()
     cursorActive = false
+    -- UnbindFromRenderStep can throw if the binding never took; the pcall keeps a
+    -- tidier teardown from breaking the rest of the box cleanup
     pcall(function() svcRun:UnbindFromRenderStep(CURSOR_BIND) end)
     if modalButton then
         pcall(function() modalButton:Destroy() end)
         modalButton = nil
     end
+    if cursorBehaviorConn then pcall(function() cursorBehaviorConn:Disconnect() end) end
+    if cursorIconConn then pcall(function() cursorIconConn:Disconnect() end) end
+    cursorBehaviorConn = nil
+    cursorIconConn = nil
 end
 
 local function startCursor(gui)
@@ -406,11 +414,30 @@ local function startCursor(gui)
         btn.Modal = false
         modalButton = btn
     end
-    -- parented next to the box, exactly like the menu's own ModalElement
+    -- inside a ScreenGui we own, which is where the menu puts its own ModalElement.
+    -- Parenting this to the CoreGui is what kept the button from ever taking effect.
     pcall(function() modalButton.Parent = gui end)
 
     cursorActive = true
     applyCursor()
+
+    -- the menu also reacts the instant the game changes these, not only on the next
+    -- frame, so the cursor is released even if a render step is never reached
+    pcall(function()
+        cursorBehaviorConn = svcUserInput:GetPropertyChangedSignal("MouseBehavior"):Connect(function()
+            if cursorActive and not isHoldingRmb()
+                and svcUserInput.MouseBehavior ~= Enum.MouseBehavior.Default then
+                svcUserInput.MouseBehavior = Enum.MouseBehavior.Default
+            end
+        end)
+    end)
+    pcall(function()
+        cursorIconConn = svcUserInput:GetPropertyChangedSignal("MouseIconEnabled"):Connect(function()
+            if cursorActive and not isHoldingRmb() and not svcUserInput.MouseIconEnabled then
+                svcUserInput.MouseIconEnabled = true
+            end
+        end)
+    end)
 
     pcall(function() svcRun:UnbindFromRenderStep(CURSOR_BIND) end)
     local bound = pcall(function()
@@ -551,11 +578,22 @@ local function showFrame(titleText, bodyText)
         end)
     end)
 
-    local parentOk = pcall(function() gui.Parent = svcCoreGui end)
-    if not parentOk then
+    -- same parent the script picks for its own interfaces: the executor's hidden
+    -- ui, then the CoreGui, then the player gui
+    local parented = false
+    if type(gethui) == "function" then
+        parented = pcall(function() gui.Parent = gethui() end)
+    end
+    if not parented or not gui.Parent then
+        parented = pcall(function() gui.Parent = svcCoreGui end)
+    end
+    if not parented or not gui.Parent then
         local plr = svcPlayers.LocalPlayer
         if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
     end
+    -- the field has to be reachable without a click first, or typing is a guessing
+    -- game: release the cursor before the box is even looked at
+    task.defer(function() pcall(function() box:CaptureFocus() end) end)
     startCursor(gui)
 
     local deadline = os.clock() + 120
@@ -807,6 +845,20 @@ local uid = tostring(plr and plr.UserId or 0)
 -- Saved code reuse, with no timer. The code is only taken from the file while it
 -- still matches what the gist holds; posting a new code there invalidates it and
 -- the input box comes back on its own.
+-- The script's own gate is a moment behind this point: it waits for the local
+-- player, then reads the gist. Starting from a saved code straight away means that
+-- gate has not made up its mind yet when the body runs, and while it is undecided
+-- it opens its own blue box and holds the cursor in the middle of the screen. A
+-- short settle lets it take the saved-code path silently, which is the whole point
+-- of saving the code.
+local function settle()
+    local player = localPlayer()
+    if player and player:FindFirstChild("PlayerGui") then return end
+    task.wait(1)
+end
+
+settle()
+
 local cached = readCache()
 if cached then
     local okCode, _, liveTag = codeIsGood(cached.code)
