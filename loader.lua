@@ -1,996 +1,216 @@
--- ---------------------------------------------------------------------------
--- Endoris loader.
---
--- This is the file you hand out. It is deliberately tiny: it asks for the code,
--- fetches the actual script from the server only after the code checks out, and
--- hands it to the executor. Dumping this file gets you nothing - the body is not
--- in it.
---
--- Where the body comes from. Tried in order, first one that answers wins.
--- raw.githubusercontent.com is not reachable for everyone in Russia, github.io is
--- usually fine, and jsDelivr mirrors the same repo if both are slow. Replace the
--- user/repo parts below with your own once the repo exists.
--- ---------------------------------------------------------------------------
-
-local ENDORIS_BODY_HOSTS = {
-    "https://aslan90101.github.io/endoris-build/build.lua",
-    "https://cdn.jsdelivr.net/gh/aslan90101/endoris-build@main/build.lua",
-    "https://raw.githubusercontent.com/aslan90101/endoris-build/main/build.lua",
-}
-
--- Same gist the body itself checks, so the code is rejected here instead of
--- after downloading megabytes for nothing.
-local ENDORIS_CODE_SOURCES = {
-    "https://gist.githubusercontent.com/aslan90101/2c05c4d01e94dd224175fb6020e20649/raw/code.txt",
-}
-
--- Optional: a worker that checks the code server-side and serves the body only
--- to a valid code. Only useful once it sits behind a domain reachable from
--- Russia - workers.dev itself is blocked there. Leave empty to skip it.
-local ENDORIS_WORKER_HOSTS = {
-    -- "https://lic.yourdomain.ru",
-}
--- The loader keeps its own file. The script carries a second gate that reads
--- "EndorisAccessCode.txt" in its own format, and one file cannot serve two readers
--- that disagree about what the second field means.
-local ENDORIS_CACHE = "EndorisLoaderCode.txt"
-local ENDORIS_GATE_CACHE = "EndorisAccessCode.txt"
-
-local svcPlayers = game:GetService("Players")
-local svcHttp = game:GetService("HttpService")
-local svcCoreGui = game:GetService("CoreGui")
-local svcRun = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local svcUserInput = game:GetService("UserInputService")
-
--- Notifications, copied from the script's own library:Notification (2new.lua line
--- 1425) so they are indistinguishable from the ones the script shows later.
--- Same 300px stack bottom right, GroupBg #1A1A1A, 10px corners, BorderSoft #333333
--- hairline, GothamBold 13 white title at 12,10 and muted 12 body at 12,28, close
--- cross top right, slide in from x+20 over 0.3s, slide out to x+40 over 0.25s.
-local notifyGui = nil
-local notifyList = nil
-local activeNotices = {}
-
--- Straight from the menu's own Color table (3PC.lua line 914), so nothing here
--- drifts from the look of the script itself.
-local NC = {
-    windowBg = Color3.fromRGB(18, 18, 18),
-    sidebarBg = Color3.fromRGB(15, 15, 15),
-    groupBg = Color3.fromRGB(26, 26, 26),
-    tabActive = Color3.fromRGB(58, 58, 58),
-    inputBg = Color3.fromRGB(30, 30, 30),
-    border = Color3.fromRGB(42, 42, 42),
-    borderSoft = Color3.fromRGB(51, 51, 51),
-    textMain = Color3.fromRGB(224, 224, 224),
-    textMuted = Color3.fromRGB(136, 136, 136),
-    textDim = Color3.fromRGB(200, 200, 200),
-    white = Color3.new(1, 1, 1),
-}
-
-local function tweenTo(obj, props, time, style, dir)
-    pcall(function()
-        local info = TweenInfo.new(time or 0.2, style or Enum.EasingStyle.Quad,
-            dir or Enum.EasingDirection.Out)
-        local t = TweenService:Create(obj, info, props)
-        t:Play()
-        return t
-    end)
-end
-
-local function ensureNotifyGui()
-    if notifyGui and notifyGui.Parent and notifyList and notifyList.Parent then return end
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "EndorisNotifications"
-    gui.IgnoreGuiInset = true
-    gui.DisplayOrder = 1000002
-    gui.ResetOnSpawn = false
-    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-    local container = Instance.new("Frame")
-    container.Name = "NotifyContainer"
-    container.Size = UDim2.new(0, 300, 1, -40)
-    container.Position = UDim2.new(1, -20, 0, 20)
-    container.AnchorPoint = Vector2.new(1, 0)
-    container.BackgroundTransparency = 1
-    container.Parent = gui
-
-    local layout = Instance.new("UIListLayout")
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Padding = UDim.new(0, 10)
-    layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-    layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-    layout.Parent = container
-
-    local parentOk = pcall(function() gui.Parent = svcCoreGui end)
-    if not parentOk then
-        local plr = svcPlayers.LocalPlayer
-        if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
+--!nocheck
+local function _Lfb67fabf927ba905(_L72279ab95b31d558, _L7513d5e5ae20d3a2, _L63b3951893328be5, ...)
+  local _Lb20f22a1041bb811, _L76207cfb2578dff0, _L7bd3e514871de765
+  _L7bd3e514871de765=function(_Lc091b76f9851886f, _L99580d10048f3598, _Ld49ce066e9964ff4)
+    local _Lcfdc2c7bdc3c8b56={n=0}
+    for _La4cb37291dbeb6d5=1,#_Lc091b76f9851886f do
+      if _La4cb37291dbeb6d5==#_Lc091b76f9851886f and _L99580d10048f3598 then
+        local _Lcd528ecdc3962cbf=table.pack(_Lb20f22a1041bb811(_Lc091b76f9851886f[_La4cb37291dbeb6d5],_Ld49ce066e9964ff4))
+        for _L2716a82d6670edd9=1,_Lcd528ecdc3962cbf.n do _Lcfdc2c7bdc3c8b56.n+=1; _Lcfdc2c7bdc3c8b56[_Lcfdc2c7bdc3c8b56.n]=_Lcd528ecdc3962cbf[_L2716a82d6670edd9] end
+      else
+        _Lcfdc2c7bdc3c8b56.n+=1; _Lcfdc2c7bdc3c8b56[_Lcfdc2c7bdc3c8b56.n]=_Lb20f22a1041bb811(_Lc091b76f9851886f[_La4cb37291dbeb6d5],_Ld49ce066e9964ff4)
+      end
     end
-
-    notifyGui = gui
-    notifyList = container
-end
-
--- Width comes from the container (300) and the text inset is 24 on each side, the
--- same 276 the script measures against.
-local function measureHeight(text)
-    local height = 30
-    pcall(function()
-        local bounds = game:GetService("TextService"):GetTextSize(
-            tostring(text or ""), 12, Enum.Font.Gotham, Vector2.new(276, 1000))
-        if bounds then height = math.max(18, math.ceil(bounds.Y)) end
-    end)
-    return math.clamp(38 + height, 60, 220)
-end
-
-local function notify(title, description, duration)
-    local handle = { closed = false }
-
-    pcall(function()
-        ensureNotifyGui()
-        local rawTitle = tostring(title or "Уведомление")
-        local rawText = tostring(description or "")
-        local frameHeight = measureHeight(rawText)
-
-        local slot = Instance.new("Frame")
-        slot.Name = "NotifySlot"
-        slot.Size = UDim2.new(1, 0, 0, frameHeight)
-        slot.BackgroundTransparency = 1
-        slot.ClipsDescendants = false
-        slot.Parent = notifyList
-
-        local frame = Instance.new("Frame")
-        frame.Name = "Notify"
-        frame.Size = UDim2.new(1, 0, 1, 0)
-        frame.Position = UDim2.new(1, 20, 0, 0)
-        frame.BackgroundColor3 = NC.groupBg
-        frame.BorderSizePixel = 0
-        frame.Parent = slot
-
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 10)
-        corner.Parent = frame
-
-        local stroke = Instance.new("UIStroke")
-        stroke.Color = NC.borderSoft
-        stroke.Thickness = 1
-        stroke.Parent = frame
-
-        local function close()
-            if handle.closed then return end
-            handle.closed = true
-            for i, item in ipairs(activeNotices) do
-                if item == slot then
-                    table.remove(activeNotices, i)
-                    break
-                end
-            end
-            pcall(function()
-                tweenTo(frame, { Position = UDim2.new(1, 40, 0, 0) }, 0.25)
-            end)
-            task.delay(0.26, function()
-                pcall(function() if slot and slot.Parent then slot:Destroy() end end)
-            end)
+    return _Lcfdc2c7bdc3c8b56
+  end
+  _Lb20f22a1041bb811=function(_L3f193e2da79c89d3, _Lf6da96169749a584)
+    local _L426be113010074d7=_L3f193e2da79c89d3[1]
+    if false then
+    elseif _L426be113010074d7==112 then return nil
+    elseif _L426be113010074d7==142 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)<=_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==128 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)==_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==119 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)-_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==109 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)*_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==129 or _L426be113010074d7==117 then
+      local _L76006c577b3d8666, _L53e42318f9ee33b5, _L89224b35884b5d94, _Lce5c19ebc57433df
+      if _L426be113010074d7==117 then _L76006c577b3d8666=_Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584); _L53e42318f9ee33b5=_L76006c577b3d8666[_L3f193e2da79c89d3[3]]; _L89224b35884b5d94=_L3f193e2da79c89d3[4]; _Lce5c19ebc57433df=_L3f193e2da79c89d3[5]
+      else _L53e42318f9ee33b5=_Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584); _L89224b35884b5d94=_L3f193e2da79c89d3[3]; _Lce5c19ebc57433df=_L3f193e2da79c89d3[4] end
+      local _L0c8317064ded58a8=_L7bd3e514871de765(_L89224b35884b5d94,_Lce5c19ebc57433df,_Lf6da96169749a584)
+      if _L426be113010074d7==117 then
+        for _L579e9559a928af9b=_L0c8317064ded58a8.n,1,-1 do _L0c8317064ded58a8[_L579e9559a928af9b+1]=_L0c8317064ded58a8[_L579e9559a928af9b] end
+        _L0c8317064ded58a8[1]=_L76006c577b3d8666; _L0c8317064ded58a8.n+=1
+      end
+      return _L53e42318f9ee33b5(table.unpack(_L0c8317064ded58a8,1,_L0c8317064ded58a8.n))
+    elseif _L426be113010074d7==127 then return _L7513d5e5ae20d3a2[_L3f193e2da79c89d3[2]]
+    elseif _L426be113010074d7==150 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)^_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==137 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)>=_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==100 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584) and _Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==116 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)>_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==106 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)+_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==147 or _L426be113010074d7==136 or _L426be113010074d7==120 then return _L3f193e2da79c89d3[2]
+    elseif _L426be113010074d7==130 then local _La4dfd684d9687b76=_Lf6da96169749a584["__vm_varargs"]; return table.unpack(_La4dfd684d9687b76,1,_La4dfd684d9687b76.n)
+    elseif _L426be113010074d7==107 then
+      return function(...)
+        if not _L3f193e2da79c89d3[5] then
+          local _L32c360fffaa20978=_L3f193e2da79c89d3[3]
+          _L3f193e2da79c89d3[3]=_L63b3951893328be5(_L32c360fffaa20978[1],_L32c360fffaa20978[2]); _L3f193e2da79c89d3[5]=true
         end
-
-        local closeBtn = Instance.new("TextButton")
-        closeBtn.Name = "Close"
-        closeBtn.Size = UDim2.new(0, 20, 0, 20)
-        closeBtn.Position = UDim2.new(1, -24, 0, 8)
-        closeBtn.BackgroundTransparency = 1
-        -- No glyph here on purpose. The menu's own notifications use U+2715, but
-        -- this file is not on the menu's font, so that character renders as a box
-        -- on some clients. A plain TextButton with no text looks the same
-        -- everywhere and is still clickable.
-        closeBtn.Text = ""
-        closeBtn.TextColor3 = NC.textMuted
-        closeBtn.AutoButtonColor = false
-        closeBtn.Parent = frame
-        closeBtn.MouseButton1Click:Connect(close)
-
-        -- two crossed bars give a close button that needs no font at all
-        for _, rotation in ipairs({ 45, -45 }) do
-            local bar = Instance.new("Frame")
-            bar.Size = UDim2.new(0, 12, 0, 1)
-            bar.AnchorPoint = Vector2.new(0.5, 0.5)
-            bar.Position = UDim2.new(0.5, 0, 0.5, 0)
-            bar.Rotation = rotation
-            bar.BackgroundColor3 = NC.textMuted
-            bar.BorderSizePixel = 0
-            bar.Parent = closeBtn
+        local _L38ae980ebbf0ad81=setmetatable({}, {__index=_Lf6da96169749a584}); local _Led0841f8fd6e31fd=table.pack(...)
+        for _L42d04fd2db023047=1,#_L3f193e2da79c89d3[2] do _L38ae980ebbf0ad81[_L3f193e2da79c89d3[2][_L42d04fd2db023047]]={value=_Led0841f8fd6e31fd[_L42d04fd2db023047]} end
+        if _L3f193e2da79c89d3[4] then
+          local _Lc80f96326fdfd3bf={n=math.max(0,_Led0841f8fd6e31fd.n-#_L3f193e2da79c89d3[2])}
+          for _L0ddb014b6e297a4c=1,_Lc80f96326fdfd3bf.n do _Lc80f96326fdfd3bf[_L0ddb014b6e297a4c]=_Led0841f8fd6e31fd[_L0ddb014b6e297a4c+#_L3f193e2da79c89d3[2]] end
+          _L38ae980ebbf0ad81["__vm_varargs"]=_Lc80f96326fdfd3bf
         end
-
-        closeBtn.MouseEnter:Connect(function()
-            pcall(function()
-                for _, bar in ipairs(closeBtn:GetChildren()) do
-                    if bar:IsA("Frame") then tweenTo(bar, { BackgroundColor3 = NC.white }, 0.1) end
-                end
-            end)
-        end)
-        closeBtn.MouseLeave:Connect(function()
-            pcall(function()
-                for _, bar in ipairs(closeBtn:GetChildren()) do
-                    if bar:IsA("Frame") then tweenTo(bar, { BackgroundColor3 = NC.textMuted }, 0.1) end
-                end
-            end)
-        end)
-
-        local titleLabel = Instance.new("TextLabel")
-        titleLabel.Name = "Title"
-        titleLabel.Size = UDim2.new(1, -40, 0, 16)
-        titleLabel.Position = UDim2.new(0, 12, 0, 10)
-        titleLabel.BackgroundTransparency = 1
-        titleLabel.Font = Enum.Font.GothamBold
-        titleLabel.TextSize = 13
-        titleLabel.Text = rawTitle
-        titleLabel.TextColor3 = NC.white
-        titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-        titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-        titleLabel.Parent = frame
-
-        local textLabel = Instance.new("TextLabel")
-        textLabel.Name = "Text"
-        textLabel.Size = UDim2.new(1, -24, 1, -34)
-        textLabel.Position = UDim2.new(0, 12, 0, 28)
-        textLabel.BackgroundTransparency = 1
-        textLabel.Font = Enum.Font.Gotham
-        textLabel.TextSize = 12
-        textLabel.Text = rawText
-        textLabel.TextColor3 = NC.textMuted
-        textLabel.TextXAlignment = Enum.TextXAlignment.Left
-        textLabel.TextYAlignment = Enum.TextYAlignment.Top
-        textLabel.TextWrapped = true
-        textLabel.Parent = frame
-
-        function handle.update(newText)
-            pcall(function()
-                textLabel.Text = tostring(newText or "")
-                slot.Size = UDim2.new(1, 0, 0, measureHeight(newText))
-            end)
-        end
-        handle.close = close
-
-        table.insert(activeNotices, slot)
-        while #activeNotices > 6 do
-            local oldest = table.remove(activeNotices, 1)
-            pcall(function() if oldest and oldest.Parent then oldest:Destroy() end end)
-        end
-
-        pcall(function()
-            tweenTo(frame, { Position = UDim2.new(0, 0, 0, 0) }, 0.3)
-        end)
-
-        if duration and duration > 0 then
-            task.delay(math.max(duration, 0.5), close)
-        end
-    end)
-
-    return handle
-end
-
-local statusNotice = nil
-local function setStatus(text, isError)
-    if statusNotice and not statusNotice.closed then
-        statusNotice.update(text)
-        return
+        local _L6831c8e6289a9dbe, _L9bec547283bb9fa1=_L76207cfb2578dff0(_L3f193e2da79c89d3[3],_L38ae980ebbf0ad81)
+        if _L6831c8e6289a9dbe=="return" then return table.unpack(_L9bec547283bb9fa1,1,_L9bec547283bb9fa1.n) end
+      end
+    elseif _L426be113010074d7==140 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584).._Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==151 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584) or _Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==143 then return not _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)
+    elseif _L426be113010074d7==144 then return #_Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)
+    elseif _L426be113010074d7==133 then return _Lf6da96169749a584[_L3f193e2da79c89d3[2]].value
+    elseif _L426be113010074d7==123 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)<_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==110 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)/_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==132 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)%_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==138 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)//_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
+    elseif _L426be113010074d7==101 then
+      local _Ld82a9cc1545eefd7={}; local _L0a1391ed7fea0d39=1
+      for _,_L7650a5a0507151c6 in ipairs(_L3f193e2da79c89d3[2]) do
+        if _L7650a5a0507151c6[1]==0 then
+          if _L7650a5a0507151c6[3] then
+            local _L92f9e23089a4479c=table.pack(_Lb20f22a1041bb811(_L7650a5a0507151c6[2],_Lf6da96169749a584))
+            for _Laa55500dfc5f6423=1,_L92f9e23089a4479c.n do _Ld82a9cc1545eefd7[_L0a1391ed7fea0d39]=_L92f9e23089a4479c[_Laa55500dfc5f6423]; _L0a1391ed7fea0d39+=1 end
+          else _Ld82a9cc1545eefd7[_L0a1391ed7fea0d39]=_Lb20f22a1041bb811(_L7650a5a0507151c6[2],_Lf6da96169749a584); _L0a1391ed7fea0d39+=1 end
+        else local _Lcbbac8b101e488bc=_Lb20f22a1041bb811(_L7650a5a0507151c6[2],_Lf6da96169749a584); _Ld82a9cc1545eefd7[_Lcbbac8b101e488bc]=_Lb20f22a1041bb811(_L7650a5a0507151c6[3],_Lf6da96169749a584) end
+      end
+      return _Ld82a9cc1545eefd7
+    elseif _L426be113010074d7==125 then return -_Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)
+    elseif _L426be113010074d7==148 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)[_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)]
+    elseif _L426be113010074d7==108 then return _Lb20f22a1041bb811(_L3f193e2da79c89d3[2],_Lf6da96169749a584)~=_Lb20f22a1041bb811(_L3f193e2da79c89d3[3],_Lf6da96169749a584)
     end
-    statusNotice = notify(isError and "Ошибка" or "Endoris", text, isError and 8 or 0)
+    error("Invalid VM expression")
+  end
+  _L76207cfb2578dff0=function(_Lcea51e1c201924bd,_Lbb73b0d782019e81,_L61ae06f35c4b3eda)
+    local _Lc444cc80cf292fea=_Lcea51e1c201924bd[1]
+    if false then
+    elseif _Lc444cc80cf292fea==103 then
+      local _L877866b9c6e5e705=_L7bd3e514871de765(_Lcea51e1c201924bd[3],_Lcea51e1c201924bd[4],_Lbb73b0d782019e81)
+      for _L8ca8c48d1d933947=1,#_Lcea51e1c201924bd[2] do _Lbb73b0d782019e81[_Lcea51e1c201924bd[2][_L8ca8c48d1d933947]]={value=_L877866b9c6e5e705[_L8ca8c48d1d933947]} end
+    elseif _Lc444cc80cf292fea==111 then
+      local _L28ca5798852cfca4={}
+      for _Le446c5115ec920d1,_Lc62c8627dfd14a2f in ipairs(_Lcea51e1c201924bd[2]) do
+        if _Lc62c8627dfd14a2f[1]==0 then _L28ca5798852cfca4[_Le446c5115ec920d1]={_Lbb73b0d782019e81[_Lc62c8627dfd14a2f[2]],"value"}
+        elseif _Lc62c8627dfd14a2f[1]==2 then _L28ca5798852cfca4[_Le446c5115ec920d1]={_L7513d5e5ae20d3a2,_Lc62c8627dfd14a2f[2]}
+        else _L28ca5798852cfca4[_Le446c5115ec920d1]={_Lb20f22a1041bb811(_Lc62c8627dfd14a2f[2],_Lbb73b0d782019e81),_Lb20f22a1041bb811(_Lc62c8627dfd14a2f[3],_Lbb73b0d782019e81)} end
+      end
+      local _L30b88ac4a19f063c=_L7bd3e514871de765(_Lcea51e1c201924bd[3],_Lcea51e1c201924bd[4],_Lbb73b0d782019e81)
+      for _L69439f39698a7f48,_L9869c8fbcdd74cf5 in ipairs(_L28ca5798852cfca4) do _L9869c8fbcdd74cf5[1][_L9869c8fbcdd74cf5[2]]=_L30b88ac4a19f063c[_L69439f39698a7f48] end
+    elseif _Lc444cc80cf292fea==139 then
+      local _L5507215e372b055b=_L7bd3e514871de765(_Lcea51e1c201924bd[3],_Lcea51e1c201924bd[4],_Lbb73b0d782019e81)
+      for _L89c2c2852628c831,_L0b8da8dcefcd4373,_L884e16377517d704,_La0361385fd82afe6,_Lc6df68d8dba90952,_L5ed5a2965137ec96,_L7ba02591c17d29c3,_Lafdb0586d65c7ee6,_L89a019e71b06769f,_L7249120428f0fe1b,_Ldc563460f73972fe,_Lbcef448c874ecc9b,_Ldfc100025817bfed,_L744980c4947dd494,_L8282738dafc85be0,_L73e4ae252c503e40 in table.unpack(_L5507215e372b055b,1,_L5507215e372b055b.n) do
+        local _L21d77fd79f72a80d=table.pack(_L89c2c2852628c831,_L0b8da8dcefcd4373,_L884e16377517d704,_La0361385fd82afe6,_Lc6df68d8dba90952,_L5ed5a2965137ec96,_L7ba02591c17d29c3,_Lafdb0586d65c7ee6,_L89a019e71b06769f,_L7249120428f0fe1b,_Ldc563460f73972fe,_Lbcef448c874ecc9b,_Ldfc100025817bfed,_L744980c4947dd494,_L8282738dafc85be0,_L73e4ae252c503e40)
+        local _L6084a1c36301e5c9=setmetatable({}, {__index=_Lbb73b0d782019e81})
+        for _Lafe49f2f6fd3a9c4=1,#_Lcea51e1c201924bd[2] do _L6084a1c36301e5c9[_Lcea51e1c201924bd[2][_Lafe49f2f6fd3a9c4]]={value=_L21d77fd79f72a80d[_Lafe49f2f6fd3a9c4]} end
+        local _L23bac1514ea1b63a,_L0a54bd5cf382eb0e=_L76207cfb2578dff0(_Lcea51e1c201924bd[5],_L6084a1c36301e5c9,true)
+        if _L23bac1514ea1b63a=="return" then return _L23bac1514ea1b63a,_L0a54bd5cf382eb0e elseif _L23bac1514ea1b63a=="break" then break end
+      end
+    elseif _Lc444cc80cf292fea==135 then
+      repeat
+        local _Lebd7d805ffc4f804=setmetatable({}, {__index=_Lbb73b0d782019e81})
+        local _L98292f3450c4d499,_Lbd32bd77695e77a6=_L76207cfb2578dff0(_Lcea51e1c201924bd[2],_Lebd7d805ffc4f804,true)
+        if _L98292f3450c4d499=="return" then return _L98292f3450c4d499,_Lbd32bd77695e77a6 elseif _L98292f3450c4d499=="break" then break end
+      until _Lb20f22a1041bb811(_Lcea51e1c201924bd[3],_Lebd7d805ffc4f804)
+    elseif _Lc444cc80cf292fea==114 then
+      if _Lb20f22a1041bb811(_Lcea51e1c201924bd[2],_Lbb73b0d782019e81) then return _L76207cfb2578dff0(_Lcea51e1c201924bd[3],_Lbb73b0d782019e81) elseif _Lcea51e1c201924bd[4] then return _L76207cfb2578dff0(_Lcea51e1c201924bd[4],_Lbb73b0d782019e81) end
+    elseif _Lc444cc80cf292fea==102 then return "break"
+    elseif _Lc444cc80cf292fea==104 then
+      while _Lb20f22a1041bb811(_Lcea51e1c201924bd[2],_Lbb73b0d782019e81) do
+        local _L64d34eb27b0931b2,_L7db039dde4372299=_L76207cfb2578dff0(_Lcea51e1c201924bd[3],_Lbb73b0d782019e81)
+        if _L64d34eb27b0931b2=="return" then return _L64d34eb27b0931b2,_L7db039dde4372299 elseif _L64d34eb27b0931b2=="break" then break end
+      end
+    elseif _Lc444cc80cf292fea==124 then _Lb20f22a1041bb811(_Lcea51e1c201924bd[2],_Lbb73b0d782019e81)
+    elseif _Lc444cc80cf292fea==149 then
+      if not _L61ae06f35c4b3eda then _Lbb73b0d782019e81=setmetatable({}, {__index=_Lbb73b0d782019e81}) end
+      for _,_L51c522ddbfc491fc in ipairs(_Lcea51e1c201924bd[2]) do local _L64989bcfbaa5a8ed,_Lf439b90612c5c35e=_L76207cfb2578dff0(_L51c522ddbfc491fc,_Lbb73b0d782019e81); if _L64989bcfbaa5a8ed then return _L64989bcfbaa5a8ed,_Lf439b90612c5c35e end end
+    elseif _Lc444cc80cf292fea==141 or _Lc444cc80cf292fea==121 or _Lc444cc80cf292fea==134 or _Lc444cc80cf292fea==131 or _Lc444cc80cf292fea==118 or _Lc444cc80cf292fea==105 or _Lc444cc80cf292fea==113 or _Lc444cc80cf292fea==146 then
+      local _Ld450952a7a7ca2cd=_Lcea51e1c201924bd[2]; local _La1205fe79b397cdc,_La636eb5b7b9c739c
+      if _Ld450952a7a7ca2cd[1]==0 then _La1205fe79b397cdc=_Lbb73b0d782019e81[_Ld450952a7a7ca2cd[2]]; _La636eb5b7b9c739c="value"
+      elseif _Ld450952a7a7ca2cd[1]==2 then _La1205fe79b397cdc=_L7513d5e5ae20d3a2; _La636eb5b7b9c739c=_Ld450952a7a7ca2cd[2]
+      else _La1205fe79b397cdc=_Lb20f22a1041bb811(_Ld450952a7a7ca2cd[2],_Lbb73b0d782019e81); _La636eb5b7b9c739c=_Lb20f22a1041bb811(_Ld450952a7a7ca2cd[3],_Lbb73b0d782019e81) end
+      local _Le329a1ba93ab28db=_La1205fe79b397cdc[_La636eb5b7b9c739c]; local _Leb702cc8a9f0833c=_Lb20f22a1041bb811(_Lcea51e1c201924bd[3],_Lbb73b0d782019e81)
+      if _Lc444cc80cf292fea==141 then _La1205fe79b397cdc[_La636eb5b7b9c739c]=_Le329a1ba93ab28db+_Leb702cc8a9f0833c
+      elseif _Lc444cc80cf292fea==121 then _La1205fe79b397cdc[_La636eb5b7b9c739c]=_Le329a1ba93ab28db-_Leb702cc8a9f0833c
+      elseif _Lc444cc80cf292fea==134 then _La1205fe79b397cdc[_La636eb5b7b9c739c]=_Le329a1ba93ab28db*_Leb702cc8a9f0833c
+      elseif _Lc444cc80cf292fea==131 then _La1205fe79b397cdc[_La636eb5b7b9c739c]=_Le329a1ba93ab28db/_Leb702cc8a9f0833c
+      elseif _Lc444cc80cf292fea==118 then _La1205fe79b397cdc[_La636eb5b7b9c739c]=_Le329a1ba93ab28db//_Leb702cc8a9f0833c
+      elseif _Lc444cc80cf292fea==105 then _La1205fe79b397cdc[_La636eb5b7b9c739c]=_Le329a1ba93ab28db%_Leb702cc8a9f0833c
+      elseif _Lc444cc80cf292fea==113 then _La1205fe79b397cdc[_La636eb5b7b9c739c]=_Le329a1ba93ab28db^_Leb702cc8a9f0833c
+      else _La1205fe79b397cdc[_La636eb5b7b9c739c]=_Le329a1ba93ab28db.._Leb702cc8a9f0833c end
+    elseif _Lc444cc80cf292fea==122 then
+      _Lbb73b0d782019e81[_Lcea51e1c201924bd[2]]={}; _Lbb73b0d782019e81[_Lcea51e1c201924bd[2]].value=_Lb20f22a1041bb811(_Lcea51e1c201924bd[3],_Lbb73b0d782019e81)
+    elseif _Lc444cc80cf292fea==126 then return "return",_L7bd3e514871de765(_Lcea51e1c201924bd[2],_Lcea51e1c201924bd[3],_Lbb73b0d782019e81)
+    elseif _Lc444cc80cf292fea==145 then return "continue"
+    elseif _Lc444cc80cf292fea==115 then
+      local _L6da6a1ef1dd63b5b,_Lf49f149010aff6a0,_Le42f2ffa284f8772=_Lb20f22a1041bb811(_Lcea51e1c201924bd[3],_Lbb73b0d782019e81),_Lb20f22a1041bb811(_Lcea51e1c201924bd[4],_Lbb73b0d782019e81),_Lb20f22a1041bb811(_Lcea51e1c201924bd[5],_Lbb73b0d782019e81)
+      for _L048c553d4e4efb0e=_L6da6a1ef1dd63b5b,_Lf49f149010aff6a0,_Le42f2ffa284f8772 do
+        local _L50202f00b6ef9c4c=setmetatable({}, {__index=_Lbb73b0d782019e81}); _L50202f00b6ef9c4c[_Lcea51e1c201924bd[2]]={value=_L048c553d4e4efb0e}
+        local _L2bf41a2da48e0bde,_L9432ac556350771d=_L76207cfb2578dff0(_Lcea51e1c201924bd[6],_L50202f00b6ef9c4c,true)
+        if _L2bf41a2da48e0bde=="return" then return _L2bf41a2da48e0bde,_L9432ac556350771d elseif _L2bf41a2da48e0bde=="break" then break end
+      end
+    else error("Invalid VM statement") end
+    return false
+  end
+  local _L7bd1fef9245ff0d2,_L3fa004ac7b23eafc=_L76207cfb2578dff0(_L72279ab95b31d558,{__vm_varargs=table.pack(...)})
+  if _L7bd1fef9245ff0d2=="return" then return table.unpack(_L3fa004ac7b23eafc,1,_L3fa004ac7b23eafc.n) end
 end
-
-local function clearStatus()
-    if statusNotice and not statusNotice.closed then
-        statusNotice.close()
+local function _L53dde72b10eb2483(_Lc322118566bfe419, _L775320fc1943e794)
+  local _Lf0a5668e627c0c0d=0
+  local _L6018d717bf09b387, _La4929a7f3135d57a
+  local function _L2622e8c78d9c9218()
+    local _L38349ff7012112f6, _Lf512e428f9df452c=0,1
+    while true do
+      local _Le392d093e36784cb=_L6018d717bf09b387(); _L38349ff7012112f6+=(_Le392d093e36784cb%128)*_Lf512e428f9df452c
+      if _Le392d093e36784cb<128 then return _L38349ff7012112f6 end
+      _Lf512e428f9df452c*=128
     end
-    statusNotice = nil
+  end
+  if type(buffer)=="table" and type(buffer.fromstring)=="function" and type(buffer.readu8)=="function" and type(buffer.writeu8)=="function" and type(buffer.readstring)=="function" then
+    local _L4ea5cd3bc0157535=buffer.fromstring(_Lc322118566bfe419)
+    local _L12481f797c7fd210,_L9b2bca9356b2d7e2,_L9d419d7c50fa8eca=buffer.readu8,buffer.writeu8,buffer.readstring
+    local _L8446ab84b795f9cf,_Lbab8c1ab9c37b54b,_Lac03ec3fd5b2346a=bit32.bxor,bit32.rshift,bit32.band
+    for _L2c55e34dea2941e0=0,#_Lc322118566bfe419-1 do
+      _L775320fc1943e794=(_L775320fc1943e794*1664525+1013904223)%4294967296
+      _L9b2bca9356b2d7e2(_L4ea5cd3bc0157535,_L2c55e34dea2941e0,_L8446ab84b795f9cf(_L12481f797c7fd210(_L4ea5cd3bc0157535,_L2c55e34dea2941e0),_Lac03ec3fd5b2346a(_Lbab8c1ab9c37b54b(_L775320fc1943e794,16),255)))
+    end
+    _Lc322118566bfe419=nil
+    _L6018d717bf09b387=function()
+      local _Ld01368521e59c87e=_L12481f797c7fd210(_L4ea5cd3bc0157535,_Lf0a5668e627c0c0d); _Lf0a5668e627c0c0d+=1; return _Ld01368521e59c87e
+    end
+    _La4929a7f3135d57a=function()
+      local _La5c3d6e9ab1a62cd=_L2622e8c78d9c9218(); local _Leecdc30d6561fcab=_L9d419d7c50fa8eca(_L4ea5cd3bc0157535,_Lf0a5668e627c0c0d,_La5c3d6e9ab1a62cd); _Lf0a5668e627c0c0d+=_La5c3d6e9ab1a62cd; return _Leecdc30d6561fcab
+    end
+  else
+    _L6018d717bf09b387=function()
+      _Lf0a5668e627c0c0d+=1
+      _L775320fc1943e794=(_L775320fc1943e794*1664525+1013904223)%4294967296
+      return bit32.bxor(string.byte(_Lc322118566bfe419,_Lf0a5668e627c0c0d),bit32.band(bit32.rshift(_L775320fc1943e794,16),255))
+    end
+    _La4929a7f3135d57a=function()
+      local _L68c35f018ee08045=_L2622e8c78d9c9218(); local _Lb761daa3fa0c285e={}
+      for _L498ec0e75ab07271=1,_L68c35f018ee08045 do _Lb761daa3fa0c285e[_L498ec0e75ab07271]=string.char(_L6018d717bf09b387()) end
+      return table.concat(_Lb761daa3fa0c285e)
+    end
+  end
+  local _Lf53de1939ab761a4={}
+  local function _L081a055f42a90a90()
+    local _L35eee11544fb2d07=_L6018d717bf09b387()
+    if _L35eee11544fb2d07==109 then return nil
+    elseif _L35eee11544fb2d07==233 then return false
+    elseif _L35eee11544fb2d07==251 then return true
+    elseif _L35eee11544fb2d07==157 then return tonumber(_La4929a7f3135d57a())
+    elseif _L35eee11544fb2d07==211 then return _L2622e8c78d9c9218()
+    elseif _L35eee11544fb2d07==17 then local _L1f1ab6bbdedd3f0e=_La4929a7f3135d57a(); _Lf53de1939ab761a4[#_Lf53de1939ab761a4+1]=_L1f1ab6bbdedd3f0e; return _L1f1ab6bbdedd3f0e
+    elseif _L35eee11544fb2d07==43 then return _Lf53de1939ab761a4[_L2622e8c78d9c9218()]
+    elseif _L35eee11544fb2d07==3 then local _L0ba94928354f15c5=_L2622e8c78d9c9218(); return {_La4929a7f3135d57a(),_L0ba94928354f15c5}
+    elseif _L35eee11544fb2d07==79 then
+      local _L54ee1c0ccdf733e9=_L2622e8c78d9c9218(); local _L7ed18093c5606d90=table.create(_L54ee1c0ccdf733e9)
+      for _L3dfa76e9b8125ef5=1,_L54ee1c0ccdf733e9 do _L7ed18093c5606d90[_L3dfa76e9b8125ef5]=_L081a055f42a90a90() end
+      return _L7ed18093c5606d90
+    end
+    error("Invalid packed VM data")
+  end
+  return _L081a055f42a90a90()
 end
-
-
-local function localPlayer()
-    local ok, plr = pcall(function() return svcPlayers.LocalPlayer end)
-    if ok and plr then return plr end
-    for _ = 1, 100 do
-        task.wait(0.1)
-        local ok2, plr2 = pcall(function() return svcPlayers.LocalPlayer end)
-        if ok2 and plr2 then return plr2 end
-    end
-    return nil
-end
-
-local function readCache()
-    if type(readfile) ~= "function" then return nil end
-    local ok, raw = pcall(readfile, ENDORIS_CACHE)
-    if not ok or type(raw) ~= "string" then return nil end
-    local code, tag = raw:match("^(%S+)%s+(%S+)")
-    if code and tag then
-        -- a numeric second field is a leftover from the script's timer format: it
-        -- says nothing about the gist, so it is dropped and the gist decides
-        if not tonumber(tag) then return { code = code, tag = tag } end
-        return { code = code, tag = nil }
-    end
-    code = raw:match("^(%S+)%s*$")
-    if not code then return nil end
-    return { code = code, tag = nil }
-end
-
--- The body has its own gate, and it reads the old file in its own format: a code
--- plus a unix time until which it trusts it. When that file does not match what it
--- expects it asks for the code again, in its own blue window, right after the
--- loader has already accepted one. Writing the line it expects, for a code that was
--- just confirmed, is what keeps it silent. It still re-checks the code against the
--- gist before trusting the line, so a stale entry cannot let anyone in.
-local function markGateAccepted(code)
-    if type(writefile) ~= "function" then return end
-    pcall(writefile, ENDORIS_GATE_CACHE,
-        string.format("%s %d", tostring(code), os.time() + 6 * 3600))
-end
-
-local function writeCache(code, tag)
-    if type(writefile) ~= "function" then return end
-    -- no timer: a saved code is never taken on trust. What is kept is the gist value
-    -- it was accepted under, so the next run can tell whether a new one was posted.
-    local stamp = tostring(tag or ""):gsub("%s", "_")
-    local line = tostring(code)
-    if stamp ~= "" then line = line .. " " .. stamp end
-    pcall(writefile, ENDORIS_CACHE, line)
-end
-
--- Cursor release while the box is open.
---
--- The menu does two separate things (3PC.lua showMenuCursor plus the render step
--- it binds as ShamanCursorBind) and only the pair works. The Modal button frees the
--- mouse from camera capture, and a per-frame render step keeps re-asserting the
--- free state. Setting it once when the box opens is not enough: the game re-locks
--- the mouse on its own every frame and simply overwrites it, which is why the
--- cursor stayed stuck.
-local modalButton = nil
-local cursorActive = false
-local cursorBehaviorConn = nil
-local cursorIconConn = nil
-local CURSOR_BIND = "EndorisCursorBind"
-
-local function isHoldingRmb()
-    local ok, pressed = pcall(function()
-        return svcUserInput:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-    end)
-    return ok and pressed
-end
-
--- while the mouse is blanked by the game the real cursor never appears, however
--- free it is. Same check the menu makes.
-local function clearBlankIcon()
-    pcall(function()
-        local plr = svcPlayers.LocalPlayer
-        if not plr then return end
-        local m = plr:GetMouse()
-        if m and (m.Icon == "rbxasset://textures/Blank.png" or m.Icon == "rbxassetid://0") then
-            m.Icon = ""
-        end
-    end)
-end
-
-local function applyCursor()
-    -- with the right button held the player wants to turn the camera, and a modal
-    -- button blocks that, so step out of the way until it is released
-    if isHoldingRmb() then
-        if modalButton then pcall(function() modalButton.Modal = false end) end
-        return
-    end
-    if modalButton then pcall(function() modalButton.Modal = true end) end
-    pcall(function()
-        if svcUserInput.MouseBehavior ~= Enum.MouseBehavior.Default then
-            svcUserInput.MouseBehavior = Enum.MouseBehavior.Default
-        end
-        if not svcUserInput.MouseIconEnabled then
-            svcUserInput.MouseIconEnabled = true
-        end
-    end)
-    clearBlankIcon()
-end
-
-local function stopCursor()
-    cursorActive = false
-    -- UnbindFromRenderStep can throw if the binding never took; the pcall keeps a
-    -- tidier teardown from breaking the rest of the box cleanup
-    pcall(function() svcRun:UnbindFromRenderStep(CURSOR_BIND) end)
-    if modalButton then
-        pcall(function() modalButton:Destroy() end)
-        modalButton = nil
-    end
-    if cursorBehaviorConn then pcall(function() cursorBehaviorConn:Disconnect() end) end
-    if cursorIconConn then pcall(function() cursorIconConn:Disconnect() end) end
-    cursorBehaviorConn = nil
-    cursorIconConn = nil
-end
-
--- Closing the box puts the mouse back the way the game had it, and does it exactly
--- once: the render step and the property listeners are already gone by now, so
--- nothing re-asserts the free state afterwards. This is the same pair the menu uses
--- when it hides (hideMenuCursor), plus the LockCenter the game would apply on its own
--- a moment later - doing it here means there is no frame where the pointer hangs in
--- the middle of the screen.
-local function restoreCursorOnce()
-    stopCursor()
-    pcall(function()
-        svcUserInput.MouseIconEnabled = false
-        svcUserInput.MouseBehavior = Enum.MouseBehavior.LockCenter
-    end)
-end
-
-local function startCursor(gui)
-    if not modalButton then
-        local btn = Instance.new("TextButton")
-        btn.Name = "Modal"
-        btn.Text = ""
-        btn.Size = UDim2.new(0, 1, 0, 1)
-        btn.Position = UDim2.new(0, 0, 0, 0)
-        btn.BackgroundTransparency = 1
-        btn.AutoButtonColor = false
-        btn.Active = false
-        btn.Selectable = false
-        btn.ZIndex = -999
-        btn.Modal = false
-        modalButton = btn
-    end
-    -- inside a ScreenGui we own, which is where the menu puts its own ModalElement.
-    -- Parenting this to the CoreGui is what kept the button from ever taking effect.
-    pcall(function() modalButton.Parent = gui end)
-
-    cursorActive = true
-    applyCursor()
-
-    -- the menu also reacts the instant the game changes these, not only on the next
-    -- frame, so the cursor is released even if a render step is never reached
-    pcall(function()
-        cursorBehaviorConn = svcUserInput:GetPropertyChangedSignal("MouseBehavior"):Connect(function()
-            if cursorActive and not isHoldingRmb()
-                and svcUserInput.MouseBehavior ~= Enum.MouseBehavior.Default then
-                svcUserInput.MouseBehavior = Enum.MouseBehavior.Default
-            end
-        end)
-    end)
-    pcall(function()
-        cursorIconConn = svcUserInput:GetPropertyChangedSignal("MouseIconEnabled"):Connect(function()
-            if cursorActive and not isHoldingRmb() and not svcUserInput.MouseIconEnabled then
-                svcUserInput.MouseIconEnabled = true
-            end
-        end)
-    end)
-
-    pcall(function() svcRun:UnbindFromRenderStep(CURSOR_BIND) end)
-    local bound = pcall(function()
-        svcRun:BindToRenderStep(CURSOR_BIND, Enum.RenderPriority.Last.Value, function()
-            if cursorActive then applyCursor() end
-        end)
-    end)
-    if not bound then
-        -- a few executors refuse BindToRenderStep; a short loop is the fallback so
-        -- the cursor still gets released
-        task.spawn(function()
-            while cursorActive do
-                applyCursor()
-                task.wait(0.05)
-            end
-        end)
-    end
-end
-
-local function showFrame(titleText, bodyText)
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "EndorisLoader"
-    gui.IgnoreGuiInset = true
-    gui.DisplayOrder = 10000
-
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(0, 400, 0, 190)
-    frame.Position = UDim2.new(0.5, -200, 0.5, -95)
-    frame.BackgroundColor3 = NC.windowBg
-    frame.BorderSizePixel = 0
-    frame.Active = true
-    frame.Parent = gui
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 10)
-    corner.Parent = frame
-
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = NC.border
-    stroke.Thickness = 1
-    stroke.Parent = frame
-
-    local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1, -28, 0, 26)
-    title.Position = UDim2.new(0, 14, 0, 12)
-    title.BackgroundTransparency = 1
-    title.Font = Enum.Font.GothamBold
-    title.TextSize = 15
-    title.TextXAlignment = Enum.TextXAlignment.Left
-    title.TextColor3 = NC.textMain
-    title.Text = titleText
-    title.Parent = frame
-
-    local body = Instance.new("TextLabel")
-    body.Size = UDim2.new(1, -28, 0, 22)
-    body.Position = UDim2.new(0, 14, 0, 40)
-    body.BackgroundTransparency = 1
-    body.Font = Enum.Font.Gotham
-    body.TextSize = 12
-    body.TextXAlignment = Enum.TextXAlignment.Left
-    body.TextColor3 = NC.textMuted
-    body.Text = bodyText
-    body.Parent = frame
-
-    local box = Instance.new("TextBox")
-    box.Size = UDim2.new(1, -28, 0, 34)
-    box.Position = UDim2.new(0, 14, 0, 66)
-    box.BackgroundColor3 = NC.inputBg
-    box.BorderSizePixel = 0
-    box.Font = Enum.Font.Code
-    box.TextSize = 14
-    box.TextColor3 = NC.textMain
-    box.PlaceholderText = "код из канала"
-    box.Text = ""
-    box.ClearTextOnFocus = false
-    box.Parent = frame
-    local boxCorner = Instance.new("UICorner")
-    boxCorner.CornerRadius = UDim.new(0, 6)
-    boxCorner.Parent = box
-
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -28, 0, 30)
-    button.Position = UDim2.new(0, 14, 0, 112)
-    button.BackgroundColor3 = NC.tabActive
-    button.BorderSizePixel = 0
-    button.Font = Enum.Font.GothamSemibold
-    button.TextSize = 14
-    button.TextColor3 = NC.textMain
-    button.Text = "Запустить"
-    button.Parent = frame
-    local buttonCorner = Instance.new("UICorner")
-    buttonCorner.CornerRadius = UDim.new(0, 6)
-    buttonCorner.Parent = button
-
-    -- close: destroys the box and returns nothing, which the caller treats as "do
-    -- not run" - closing the loader means no script, no download
-    local cancelBtn = Instance.new("TextButton")
-    cancelBtn.Name = "Close"
-    cancelBtn.Size = UDim2.new(0, 24, 0, 24)
-    cancelBtn.Position = UDim2.new(1, -30, 0, 6)
-    cancelBtn.BackgroundTransparency = 1
-    cancelBtn.Text = ""
-    cancelBtn.AutoButtonColor = false
-    cancelBtn.Parent = frame
-    for _, rotation in ipairs({ 45, -45 }) do
-        local bar = Instance.new("Frame")
-        bar.Size = UDim2.new(0, 11, 0, 1)
-        bar.AnchorPoint = Vector2.new(0.5, 0.5)
-        bar.Position = UDim2.new(0.5, 0, 0.5, 0)
-        bar.Rotation = rotation
-        bar.BackgroundColor3 = NC.textMuted
-        bar.BorderSizePixel = 0
-        bar.Parent = cancelBtn
-    end
-
-    local answer = nil
-    local cancelled = false
-
-    button.MouseButton1Click:Connect(function() answer = box.Text end)
-    box.FocusLost:Connect(function(enter)
-        if enter then answer = box.Text end
-    end)
-    -- Drag the window by its background, the way a title bar works.
-    --
-    -- This listens to the user input service instead of to the frame itself. A
-    -- Frame does not receive mouse events at all unless Active is set, which is why
-    -- grabbing the background did nothing; and even with Active set, a press that
-    -- lands on the title or the body label is swallowed before it reaches the frame.
-    -- Watching the input service and testing the press against rectangles avoids
-    -- both problems, and the delta comes from the input rather than from the mouse
-    -- position so it stays correct while the cursor is free from camera capture.
-    local dragging = false
-    local dragStart = nil
-    local dragOrigin = nil
-
-    local function inside(control, pos)
-        local ok, hit = pcall(function()
-            local at = control.AbsolutePosition
-            local sz = control.AbsoluteSize
-            return pos.X >= at.X and pos.X <= at.X + sz.X
-                and pos.Y >= at.Y and pos.Y <= at.Y + sz.Y
-        end)
-        return ok and hit
-    end
-
-    -- a press on the field, the button or the cross belongs to them
-    local function insideControl(pos)
-        for _, control in ipairs({ box, button, cancelBtn }) do
-            if inside(control, pos) then return true end
-        end
-        return false
-    end
-
-    local function isDragStart(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then return false end
-        if not inside(frame, input.Position) then return false end
-        if insideControl(input.Position) then return false end
-        return true
-    end
-
-    local dragConns = {}
-
-    table.insert(dragConns, svcUserInput.InputBegan:Connect(function(input)
-        if not isDragStart(input) then return end
-        dragging = true
-        dragStart = input.Position
-        dragOrigin = frame.Position
-    end))
-
-    table.insert(dragConns, svcUserInput.InputChanged:Connect(function(input)
-        if not dragging then return end
-        if input.UserInputType ~= Enum.UserInputType.MouseMovement
-            and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        local delta = input.Position - dragStart
-        frame.Position = UDim2.new(
-            dragOrigin.X.Scale, dragOrigin.X.Offset + delta.X,
-            dragOrigin.Y.Scale, dragOrigin.Y.Offset + delta.Y)
-    end))
-
-    table.insert(dragConns, svcUserInput.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end))
-
-    cancelBtn.MouseButton1Click:Connect(function()
-        cancelled = true
-        answer = nil
-    end)
-    cancelBtn.MouseEnter:Connect(function()
-        pcall(function()
-            for _, bar in ipairs(cancelBtn:GetChildren()) do
-                if bar:IsA("Frame") then tweenTo(bar, { BackgroundColor3 = NC.white }, 0.1) end
-            end
-        end)
-    end)
-    cancelBtn.MouseLeave:Connect(function()
-        pcall(function()
-            for _, bar in ipairs(cancelBtn:GetChildren()) do
-                if bar:IsA("Frame") then tweenTo(bar, { BackgroundColor3 = NC.textMuted }, 0.1) end
-            end
-        end)
-    end)
-
-    -- same parent the script picks for its own interfaces: the executor's hidden
-    -- ui, then the CoreGui, then the player gui
-    local parented = false
-    if type(gethui) == "function" then
-        parented = pcall(function() gui.Parent = gethui() end)
-    end
-    if not parented or not gui.Parent then
-        parented = pcall(function() gui.Parent = svcCoreGui end)
-    end
-    if not parented or not gui.Parent then
-        local plr = svcPlayers.LocalPlayer
-        if plr then pcall(function() gui.Parent = plr:WaitForChild("PlayerGui") end) end
-    end
-    -- the field has to be reachable without a click first, or typing is a guessing
-    -- game: release the cursor before the box is even looked at
-    task.defer(function() pcall(function() box:CaptureFocus() end) end)
-    startCursor(gui)
-
-    local deadline = os.clock() + 120
-    while not cancelled and answer == nil and os.clock() < deadline do
-        task.wait(0.1)
-    end
-    for _, conn in ipairs(dragConns) do pcall(function() conn:Disconnect() end) end
-    if cancelled then
-        -- the cross was pressed: give the mouse back to the game, once
-        restoreCursorOnce()
-    else
-        stopCursor()
-    end
-    pcall(function() gui:Destroy() end)
-    if cancelled then return nil, true end
-    return answer, false
-end
-
-local function reasonText(reason)
-    local reasons = {
-        unknown_code = "Код не найден.",
-        wrong_code = "Код устарел. Возьми новый в канале.",
-        expired = "Срок действия кода истёк.",
-        revoked = "Код отозван.",
-        missing_code = "Код не передан.",
-    }
-    return reasons[reason] or ("Отказано: " .. tostring(reason))
-end
-
-local function looksLikeJsonRefusal(body)
-    return body:sub(1, 1) == "{" and body:find('"ok":false', 1, true) ~= nil
-end
-
--- Asks the worker to do the check. Returns body on success, nil + reason on a
--- clear refusal, and false when the worker could not be reached at all (so the
--- caller can fall back to a plain host).
-local function fetchViaWorker(code, uid)
-    for _, host in ipairs(ENDORIS_WORKER_HOSTS) do
-        local url = string.format("%s/script?c=%s&u=%s&t=%d",
-            host, code:gsub("[^%w%-_]", ""), tostring(uid), os.time())
-        local ok, res = pcall(function() return game:HttpGet(url) end)
-        if ok and type(res) == "string" and res ~= "" then
-            if looksLikeJsonRefusal(res) then
-                local okDecode, data = pcall(function() return svcHttp:JSONDecode(res) end)
-                if okDecode and type(data) == "table" and data.reason then
-                    return nil, reasonText(data.reason)
-                end
-                return nil, "Сервер отказал."
-            end
-            return res, nil
-        end
-    end
-    return false, nil
-end
-
-local function hostName(url)
-    local name = url:match("^%a+://([^/]+)")
-    return name or "сервер"
-end
-
-local function fetchViaHosts()
-    local total = #ENDORIS_BODY_HOSTS
-    for index, host in ipairs(ENDORIS_BODY_HOSTS) do
-        setStatus(string.format("Загрузка скрипта... (%d/%d)", index, total))
-        local started = os.clock()
-        local ok, res = pcall(function() return game:HttpGet(host) end)
-        if ok and type(res) == "string" and res ~= "" and not looksLikeJsonRefusal(res) then
-            print(string.format("[Endoris] %s -> %.1f MB in %.1fs",
-                hostName(host), #res / 1048576, os.clock() - started))
-            setStatus(string.format("Скачано %.1f МБ за %.0f с", #res / 1048576, os.clock() - started))
-            return res, nil
-        end
-        print(string.format("[Endoris] %s did not answer (%.1fs)", hostName(host), os.clock() - started))
-    end
-    return nil, "Не удалось скачать скрипт. Включи VPN и попробуй снова."
-end
-
-local function expectedCode()
-    for _, url in ipairs(ENDORIS_CODE_SOURCES) do
-        local ok, body = pcall(function() return game:HttpGet(url) end)
-        if ok and type(body) == "string" then
-            local first = body:match("^%s*([^\r\n]+)")
-            if first then
-                local cleaned = first:gsub("^%s+", ""):gsub("%s+$", "")
-                if cleaned ~= "" then return cleaned:upper() end
-            end
-        end
-    end
-    return nil
-end
-
-local function codeIsGood(code)
-    if type(code) ~= "string" or code == "" then return false, "Код не введён." end
-    local expected = expectedCode()
-    if not expected then
-        return false, "Не удалось проверить код.\nПроверь интернет и попробуй снова."
-    end
-    if code:upper() ~= expected then
-        return false, "Код не подошёл.\nВозьми актуальный в канале."
-    end
-    -- third result is the value the gist holds right now, which the caller stores
-    -- beside the code so a later run can tell the gist has moved on
-    return true, nil, expected
-end
-
--- Where the download is parked between runs. The body is 14 MB of obfuscated Lua;
--- downloading and compiling it every single time is what makes startup feel like
--- nothing is happening. Cached, the second run only compiles.
-local ENDORIS_BODY_CACHE = "EndorisBody.lua"
-
-local function readBodyCache()
-    if type(readfile) ~= "function" then return nil end
-    local ok, raw = pcall(readfile, ENDORIS_BODY_CACHE)
-    if not ok or type(raw) ~= "string" or #raw < 1024 then return nil end
-    return raw
-end
-
-local function writeBodyCache(body)
-    if type(writefile) ~= "function" then return end
-    pcall(writefile, ENDORIS_BODY_CACHE, body)
-end
-
--- Runs the body and reports what actually happened. Without this an error inside
--- loadstring is swallowed by pcall and it looks like nothing started at all.
--- ---------------------------------------------------------------------------
--- Building the executable.
---
--- Two caches, both optional: if the executor exposes string.dump, the compiled
--- bytecode is cached next to the source and a later run loads bytecode instead of
--- compiling 14 MB of text. If it does not, the source cache still saves the
--- download. Nothing here is required for correctness.
---
--- compileGlobals hides string.dump, dumpstring, loadstring and load from the body
--- while it is being built and run, so the body cannot compile-and-dump itself.
--- It is a speed bump, not a wall: whoever controls the executor can always call
--- the real functions from a separate thread.
--- ---------------------------------------------------------------------------
-local ENDORIS_BYTECODE_CACHE = "EndorisBody.bin"
-
-local function readBytecodeCache()
-    if type(readfile) ~= "function" then return nil end
-    local ok, raw = pcall(readfile, ENDORIS_BYTECODE_CACHE)
-    if not ok or type(raw) ~= "string" or #raw < 1024 then return nil end
-    return raw
-end
-
-local function writeBytecodeCache(blob)
-    if type(writefile) ~= "function" then return end
-    pcall(writefile, ENDORIS_BYTECODE_CACHE, blob)
-end
-
-local function dumpFunction(fn)
-    -- dumpstring is the executor-provided variant that works on a function value
-    local ok, blob = pcall(function()
-        if type(dumpstring) == "function" then return dumpstring(fn) end
-        if type(string.dump) == "function" then return string.dump(fn) end
-        return nil
-    end)
-    if ok and type(blob) == "string" and #blob > 1024 then return blob end
-    return nil
-end
-
-local function compileBody(body)
-    local fn, err = loadstring(body)
-    if not fn then return nil, err end
-    return fn
-end
-
-local function runBody(body)
-    local startedAt = os.clock()
-    -- no status card here on purpose. The script's own gate runs a few lines into
-    -- the body and opens its own code box, so saying "starting the script" before
-    -- that box appears describes something that has not begun yet.
-
-    local fn = nil
-    local cachedBytecode = readBytecodeCache()
-    if cachedBytecode then
-        local okLoad = pcall(function() fn = loadstring(cachedBytecode) end)
-        if not okLoad then fn = nil end
-        if fn then
-            print(string.format("[Endoris] bytecode cache hit (%.1fs)", os.clock() - startedAt))
-        end
-    end
-
-    if not fn then
-        local err = nil
-        fn, err = compileBody(body)
-        -- says up front whether the bytecode cache can ever kick in, so a slow
-        -- start is explained instead of guessed at
-        print(string.format("[Endoris] dump available: dumpstring=%s string.dump=%s",
-            tostring(type(dumpstring)), tostring(type(string.dump))))
-        local compiledAt = os.clock()
-        print(string.format("[Endoris] %d bytes, compiled in %.1fs", #body, compiledAt - startedAt))
-        if not fn then
-            warn("[Endoris] syntax error: " .. tostring(err))
-            return
-        end
-        local blob = dumpFunction(fn)
-        if blob then writeBytecodeCache(blob) end
-    end
-
-    -- loadstring stays available on purpose: the body itself calls loadstring to
-    -- build its menu library, so hiding it breaks the script (44:58: attempt to
-    -- call a nil value). Dump-shadowing was not worth that.
-    local ok, runErr = pcall(fn)
-
-    print(string.format("[Endoris] body ran for %.1fs", os.clock() - startedAt))
-    if not ok then
-        -- keep the reason on screen: "it did not start" alone tells the user
-        -- nothing and hides the line that matters. This card only appears when
-        -- the body really did break, so it cannot be mistaken for a start message.
-        warn("[Endoris] runtime error: " .. tostring(runErr))
-        setStatus(string.format("Скрипт упал при запуске.\n%s",
-            tostring(runErr):sub(1, 120)), true)
-        return
-    end
-    print("[Endoris] body finished")
-    clearStatus()
-end
-
-local function fetchBody(code, uid)
-    if #ENDORIS_WORKER_HOSTS > 0 then
-        local body, reason = fetchViaWorker(code, uid)
-        if body then return body, nil end
-        if reason then return nil, reason end
-    end
-    return fetchViaHosts()
-end
-
--- Fetch once, keep it. Returns body, source where "cache" or "download".
--- The download is the slow part on a first run: 14 MB over whatever connection the
--- player has. Everything after it is local.
-local function loadBody(code, uid)
-    local cachedBody = readBodyCache()
-    if cachedBody then
-        print(string.format("[Endoris] body from disk cache (%d bytes)", #cachedBody))
-        return cachedBody, "cache"
-    end
-    setStatus("Загрузка скрипта...")
-    local fetchStarted = os.clock()
-    local body, reason = fetchBody(code, uid)
-    if not body then
-        clearStatus()
-        return nil, reason
-    end
-    print(string.format("[Endoris] downloaded %d bytes in %.1fs", #body, os.clock() - fetchStarted))
-    setStatus("Сохранение...")
-    writeBodyCache(body)
-    return body, "download"
-end
-
-local plr = localPlayer()
-local uid = tostring(plr and plr.UserId or 0)
-
--- Saved code reuse, with no timer. The code is only taken from the file while it
--- still matches what the gist holds; posting a new code there invalidates it and
--- the input box comes back on its own.
--- The script's own gate is a moment behind this point: it waits for the local
--- player, then reads the gist. Starting from a saved code straight away means that
--- gate has not made up its mind yet when the body runs, and while it is undecided
--- it opens its own blue box and holds the cursor in the middle of the screen. A
--- short settle lets it take the saved-code path silently, which is the whole point
--- of saving the code.
-local function settle()
-    local player = localPlayer()
-    if player and player:FindFirstChild("PlayerGui") then return end
-    task.wait(1)
-end
-
-settle()
-
-local cached = readCache()
-if cached then
-    local okCode, _, liveTag = codeIsGood(cached.code)
-    if okCode then
-        local body = loadBody(cached.code, uid)
-        if body then
-            print("[Endoris] saved code still valid, starting")
-            writeCache(cached.code, liveTag)
-            markGateAccepted(cached.code)
-            runBody(body)
-            return
-        end
-    else
-        print("[Endoris] saved code no longer matches the gist, asking again")
-    end
-end
-
-for _ = 1, 5 do
-    local code, wasCancelled = showFrame("Endoris", "Введи код из канала")
-    if wasCancelled then
-        -- the box was closed on purpose: stop here, nothing is downloaded or run
-        print("[Endoris] closed by user")
-        return
-    end
-    if not code or code == "" then
-        return
-    end
-    local okCode, codeReason, liveTag = codeIsGood(code)
-    local body, reason
-    if okCode then
-        local from = nil
-        body, from = loadBody(code, uid)
-        if body then print("[Endoris] starting, body from " .. tostring(from)) end
-        if not body then reason = from end
-    else
-        reason = codeReason
-    end
-    if body then
-        writeCache(code, liveTag)
-        markGateAccepted(code)
-        runBody(body)
-        return
-    end
-    warn("[Endoris] " .. tostring(reason))
-    setStatus(tostring(reason):gsub("\n", " "), true)
-end
+local _L53dde72b10eb2483_data = _L53dde72b10eb2483(table.concat({"\122\147\062\155\106\005\189\219\120\130\009\175\069\218\148\048\133\181\048\062\243\189\174\024\097\188\170\239\144\238\027\185\055\052\076\189\013\085\191\140\138\206\198\119\081\002\172\175\104\041\218\131\241\188\060\251\253\243\053\016\094\134\109\240\014\190\011\137\230\030\017\010\249\187\207\011\137\054\179\113\056\075\034\153\017\070\141\002\087\129\062\198\039\181\119\148\251\130\099\234\047\192\028\223\004\182\215\108\074\100\047\167\216\143\180\129\227\104\102\019\175\046\122\231\226\066\009\123\203\236\076\113\072\053\128\216\060\204\040\204\029\029\252\052\252\205\220\109\020\009\146\228\205\223\005\184\238\049\137\030\164\000\111\240\219\212\030\175\056\099\110\167\128\152\060\212\112\216\243\077\130\096\011\093\098\080\176\117\211\178\144\130\081\173\083\028\054\146\024\249\101\104\247\192\125\167\209\070\045\139\246\228\238\104\079\013\207\202\227\152\226\074\088\129\139\107\118\228\016\149\254\068\058\240\097\090\170\243\147\013\227\242\002\084\026\133\138\189\110\032\168\107\187\173\200\226\043\100\230\229\105\141\109\127\221\127\158\038\042\220\217\069\156\177\016\247\066\194\214\062\226\205\207\244\040\012\240\079\070\118\052\074\122\200\183\247\026\183\161\019\150\003\004\228\240\038\208\084\004\005\249\157\123\061\190\224\083\186\127\125\220\206\172\005\204\011\146\128\021\087\178\043\226\106\008\047\160\232\053\160\131\178\202\054\094\215\212\181\218\160\034\141\255\229\142\074\165\048\254\118\147\127\106\136\021\150\013\254\123\034\116\157\138\061\019\073\075\132\203\194\169\112\246\113\043\222\043\158\037\022\142\056\024\167\113\202\102\169\201\046\129\168\109\201\081\152\175\230\078\043\118\150\165\211\107\084\116\063\254\151\151\233\138\110\184\009\162\188\101\142\190\017\216\118\128\043\178\119\182\236\225\079\105\220\010\205\006\131\181\078\053\071\192\028\103\225\209\131\209\250\250\090\237\232\075\094\139\241\022\119\062\002\214\147\204\116\008\032\129\054\059\106\155\228\192\117\095\155\107\051\214\250\105\095\077\252\209\048\133\059\186\059\250\091\241\221\244\131\036\173\069\170\153\242\026\046\045\145\013\241\195\213\142\111\107\036\135\036\214\136\011\074\064\249\120\111\110\025\068\233\215\189\200\181\219\081\200\046\102\215\192\254\071\195\161\171\047\202\101\201\100\117\239\125\216\077\154\034\126\056\012\211\170\161\180\182\200\064\146\034\243\111\143\190\246\168\255\039\186\175\086\134\110\241\199\221\192\121\144\068\099\013\159\073\191\086\185\058\158\151\025\162\014\182\145\096\113\045\140\026\129\179\098\119\025\160\173\147\063\166\084\032\043\236\137\120\108\007\013\111\224\246\024\062\076\057\108\060\245\232\093\197\039\139\022\179\216\126\225\061\242\245\002\195\230\037\173\112\089\157\243\143\197\209\099\227\169\129\205\221\061\236\142\110\153\137\026\190\208\006\184\093\052\005\082\076\147\158\250\219\025\160\247\140\146\189\132\221\150\022\085\143\135\223\166\224\085\008\058\196\020\060\139\209\069\202\208\231\146\177\212\218\079\219\181\001\035\075\065\112\053\078\031\203\053\250\250\188\224\053\138\186\063\234\022\030\143\176\188\138\118\107\171\022\190\179\010\040\067\042\121\140\246\116\127\211\241\119\220\152\086\252\003\099\173\246\216\224\049\025\209\234\053\092\042\117\218\064\099\108\033\097\165\009\135\080\050\223\199\125\221\036\193\068\020\076\152\178\078\144\202\016\081\220\204\047\016\135\109\049\021\225\051\081\219\089\006\076\047\124\185\191\097\075\175\242\098\010\182\149\031\017\252\121\131\037\189\043\047\021\223\048\067\107\251\181\034\041\110\031\195\219\065\244\121\159\151\253\163\165\066\027\175\208\019\082\039\063\237\006\064\013\034\233\177\009\042\065\242\090\146\066\020\152\060\250\157\236\248\182\029\178\166\006\007\114\071\128\090\030\115\059\135\225\111\229\054\114\153\060\056\037\176\185\069\061\194\203\177\010\070\081\091\212\135\065\147\202\181\111\081\137\177\213\147\124\023\220\166\024\163\144\139\108\079\146\018\206\054\036\001\130\018\170\145\200\168\018\021\128\234\065\193\148\245\196\249\229\145\147\101\126\039\077\148\239\249\087\183\189\174\230\037\166\213\168\055\209\112\110\127\082\155\023\162\215\053\090\072\176\027\158\255\020\040\005\141\154\226\098\173\240\228\044\225\088\043\098\242\252\253\100\076\222\024\027\025\061\127\211\239\077\198\142\036\042\113\044\153\131\239\116\070\178\004\113\165\182\203\125\133\052\249\005\175\079\047\075\253\177\240\081\123\209\110\004\093\254\016\020\196\137\077\097\092\251\147\174\199\075\036\150\019\246\100\216\014\120\255\136\141\154\039\116\127\077\239\239\025\053\133\085\101\228\177\078\094\109\078\136\211\134\030\036\246\234\207\017\126\013\064\134\097\201\088\080\147\077\213\004\123\076\093\092\209\176\062\098\040\079\161\057\143\032\227\182\199\208\127\214\181\034\092\220\122\085\144\219\050\144\171\132\195\189\222\076\228\115\053\011\140\081\206\222\071\253\066\016\071\001\035\231\091\163\202\174\062\179\187\206\159\058\015\203\160\100\114\171\127\227\085\144\201\081\187\097\007\190\065\005\232\138\140\244\193\217\055\214\139\023\074\122\178\079\047\105\193\158\158\014\145\056\236\088\152\229\032\221\132\062\074\081\231\226\094\216\224\204\187\135\023\108\116\123\199\059\086\222\185\127\170\058\025\003\252\170\003\023\235\083\048\072\162\243\182\089\224\224\228\199\129\061\115\140\186\086\144\192\199\124\239\175\174\211\058\227\031\048\091\108\216\135\129\057\224\135\155\115\001\122\081\041\024\220\171\141\235\068\072\091\190\058\166\235\093\031\177\163\198\099\053\226\018\052\059\161\005\096\108\253\155\115\044\040\220\146\154\236\094\200\178\233\207\198\000\034\216\019\145\089\058\222\152\175\124\050\127\207\131\120\082\002\124\130\194\210\021\040\188\053\058\101\160\207\117\166\092\048\083\171\135\034\045\011\131\010\195\147\077\247\192\193\120\073\212\206\252\052\255\042\084\028\020\182\096\188\165\219\084\210\164\028\096\039\238\223\138\081\197\237\109\251\189\182\178\243\117\247\014\173\004\052\042\210\187\240\035\180\109\028\155\067\059\134\016\119\007\165\171\201\012\102\025\137\132\096\236\233\032\103\195\125\120\158\063\182\111\177\250\207\066\046\245\097\181\142\044\246\113\251\106\126\062\069\168\056\146\135\016\072\235\172\085\056\091\254\170\140\042\198\159\112\244\151\042\246\005\058\064\005\192\105\049\177\158\217\037\062\008\130\089\098\154\223\016\070\117\176\065\247\112\211\016\251\158\249\232\141\000\006\096\086\023\237\071\100\181\072\141\221\058\176\147\006\028\243\102\085\162\105\248\097\138\111\089\150\146\161\059\052\239\251\069\037\074\172\140\030\115\182\216\185\161\218\170\207\208\128\118\221\032\073\046\043\196\161\234\003\114\191\031\224\126\036\236\106\012\092\151\014\172\140\025\154\234\118\065\167\032\097\022\050\063\051\076\101\241\118\251\197\228\219\057\107\221\107\224\008\101\251\249\099\019\042\053\236\022\088\136\113\194\113\164\042\200\024\092\235\054\040\090\037\019\060\212\122\107\237\067\075\040\000\056\128\195\236\130\030\078\026\140\212\085\057\116\122\012\060\137\137\105\128\147\240\067\197\048\248\215\137\058\212\238\063\132\149\150\192\014\074\191\030\208\093\182\158\241\254\225\079\197\137\090\054\068\072\254\243\012\185\008\077\138\029\208\184\067\214\110\142\214\006\248\003\115\075\078\238\164\167\192\187\216\192\252\186\153\221\083\152\209\020\078\141\113\100\029\104\093\202\151\095\068\081\190\252\138\199\197\032\161\028\228\040\187\183\140\072\188\240\175\190\159\176\054\107\253\196\002\070\099\103\119\049\153\238\199\150\041\051\220\157\019\082\169\254\239\157\095\124\188\062\198\215\149\167\032\066\127\202\184\045\215\236\192\165\093\098\098\193\065\089\077\070\217\078\199\213\176\041\008\017\141\013\167\201\011\095\145\171\173\134\135\006\077\039\152\053\198\140\050\128\108\158\086\061\086\183\247\080\243\019\010\195\187\196\088\178\099\185\019\084\150\162\027\102\220\108\193\152\222\176\116\111\228\215\202\009\166\056\212\042\247\119\192\085\233\058\208\003\231\076\246\063\007\213\134\139\212\008\053\039\066\224\022\192\162\022\232\058\085\227\174\001\045\147\092\170\052\137\012\126\109\036\057\175\087\172\066\090\149\238\086\069\119\139\138\152\180\018\205\149\131\200\056\137\189\247\093\210\002\235\103\122\239\052\001\246\083\231\151\180\190\194\136\057\150\052\192\182\059\029\084\238\033\167\205\193\094\164\199\073\198\251\167\011\016\223\168\188\128\223\221\033\147\109\209\050\136\113\238\195\146\105\237\255\019\171\180\072\129\003\114\247\222\153\197\239\071\105\055\210\168\011\163\001\161\001\080\056\239\160\013\067\200\177\094\006\079\008\027\086\073\188\211\127\238\201\003\119\031\149\215\130\027\208\120\195\184\079\039\125\141\184\158\124\082\212\243\156\104\035\016\089\104\066\250\094\091\124\199\235\080\175\029\156\006\188\126\241\088\091\163\223\035\171\203\209\214\185\115\082\168\056\205\081\231\227\102\207\046\213\171\152\070\040\044\124\024\130\255\016\142\114\078\146\173\021\152\137\003\058\203\116\080\020\140\250\011\111\045\175\077\053\203\201\211\138\119\071\115\086\169\106\184\255\215\033\246\017\077\104\068\008\150\041\089\187\093\211\008\083\246\015\151\179\053\004\107\107\218\135\131\247\095\111\225\232\117\067\041\078\126\065\149\229\236\191\251\030\239\201\219\184\184\039\050\102\173\076\179\061\203\126\054\132\225\014\066\177\083\058\129\187\137\185\081\160\038\120\188\221\253\196\227\011\172\129\189\224\050\058\122\104\202\170\220\150\147\078\026\131\168\138\167\245\055\007\000\040\160\239\099\208\244\152\048\009\016\108\213\102\216\242\116\208\069\226\215\043\223\162\155\027\208\179\107\221\026\235\074\243\149\215\025\024\121\231\237\035\225\147\255\010\175\152\127\079\022\230\168\099\017\049\189\159\174\106\140\054\090\218\064\041\145\189\122\087\143\161\067\235\040\154\075\156\132\020\126\002\203\154\008\218\017\162\052\028\171\056\148\178\146\061\035\116\209\029\225\161\154\059\166\102\193\007\046\122\073\154\197\072\214\007\197\117\142\126\201\241\208\144\155\164\017\134\169\145\210\167\009\081\248\163\209\197\104\026\018\146\036\178\135\200\126\110\184\222\176\112\131\072\203\061\116\015\009\173\169\176\221\227\177\128\142\163\212\190\139\106\066\199\165\220\115\136\045\102\172\091\208\028\219\239\047\242\161\244\157\243\128\147\058\061\150\018\083\082\190\021\073\241\211\239\209\115\069\156\170\224\183\223\050\153\138\022\214\060\112\027\056\066\060\165\040\234\136\065\161\084\143\183\034\004\089\215\221\227\017\248\178\216\021\235\062\145\057\176\118\103\114\245\254\107\199\097\173\106\161\137\175\002\092\025\249\013\207\165\067\230\089\056\003\116\097\025\046\119\146\253\202\161\249\002\163\039\109\146\176\095\193\167\215\085\238\036\220\159\166\046\149\212\089\158\254\225\217\201\032\202\228\236\239\002\246\023\067\158\236\135\091\017\230\056\087\036\103\095\233\007\011\102\159\184\125\117\163\111\100\007\225\121\081\054\022\095\155\200\186\046\066\206\206\193\039\113\090\163\137\171\087\193\234\233\143\251\238\255\118\234\066\064\220\105\005\134\034\073\029\085\194\098\024\144\030\224\074\040\070\122\066\082\022\248\052\070\244\188\251\249\222\068\234\004\193\108\040\135\141\126\088\219\094\206\147\221\173\110\205\176\075\005\071\197\047\161\080\086\216\018\100\185\252\137\248\136\211\001\101\076\015\185\037\126\205\032\138\207\055\180\223\162\134\224\069\148\061\188\128\059\134\099\097\252\220\026\076\021\207\191\168\166\056\122\184\192\019\100\232\173\039\095\046\035\011\002\088\084\240\050\201\044\072\176\022\183\200\075\133\134\032\164\250\116\135\108\232\199\115\224\017\102\042\043\143\243\113\156\149\081\168\255\032\001\113\027\167\228\007\021\128\096\093\090\082\096\029\021\121\178\124\037\246\089\029\035\196\061\206\140\153\149\111\098\202\202\199\058\183\169\153\163\088\016\203\014\212\175\120\053\124\231\074\015\141\184\190\022\070\090\199\178\081\228\023\019\091\208\060\233\213\143\206\125\142\175\086\250\206\049\129\206\083\082\064\030\169\231\011\039\180\150\017\223\197\126\243\202\110\239\108\178\178\052\161\034\180\202\038\100\221\052\227\140\221\021\121\165\053\249\237\054\176\095\162\100\184\035\221\223\168\128\054\043\162\074\228\058\233\009\061\203\020\151\115\063\192\129\163\017\207\164\169\150\188\184\088\064\220\008\143\008\017\181\220\060\217\040\186\252\255\060\069\162\230\097\219\193\003\208\110\202\089\048\059\126\181\218\111\157\241\158\119\115\026\195\073\222\181\130\006\096\208\145\113\055\251\073\236\095\147\239\081\138\203\203\209\013\174\043\017\014\140\017\119\140\020\037\166\209\110\183\098\077\067\197\146\162\144\161\246\047\175\024\120\161\037\252\146\192\243\045\174\093\252\098\062\167\251\134\102\183\076\110\071\102\108\155\164\243\063\177\014\132\116\254\041\042\016\117\181\150\018\161\145\092\049\209\174\006\170\035\099\240\057\064\104\148\047\089\012\010\165\183\184\146\213\117\137\088\031\050\233\047\033\108\252\095\170\251\073\088\208\137\085\200\040\111\118\093\152\080\170\161\014\243\189\073\002\028\123\214\198\149\120\244\176\158\032\222\148\106\134\254\168\068\050\075\067\106\014\160\197\188\108\052\226\130\009\102\023\168\225\192\095\184\162\149\217\247\200\044\007\178\213\046\140\192\179\136\190\191\211\035\077\179\125\115\065\115\062\194\006\188\147\217\083\206\162\249\243\010\151\057\141\009\217\171\130\050\037\005\093\149\094\072\229\127\153\005\131\116\020\097\111\229\074\136\190\090\230\090\230\088\012\206\020\196\085\141\125\028\232\115\027\159\180\129\175\182\192\217\218\181\000\153\233\218\054\131\242\247\001\201\139\199\087\079\049\080\012\077\161\106\135\132\123\246\125\238\134\167\223\012\007\008\102\191\067\236\008\006\025\076\021\098\164\015\197\080\148\094\059\235\210\016\169\194\078\127\184\180\144\113\129\209\219\005\073\055\064\093\091\254\039\069\113\086\007\186\032\096\171\184\196\132\250\009\194\141\053\022\048\231\169\159\033\183\132\231\229\014\240\227\005\088\000\042\249\137\126\170\169\181\254\193\129\072\226\166\205\090\167\115\024\044\129\184\115\135\033\130\095\049\007\175\085\193\111\139\057\201\088\121\015\046\060\241\065\104\153\027\150\214\242\253\242\016\077\154\085\119\065\065\236\138\038\025\026\066\120\042\008\119\082\012\060\189\074\168\158\091\056\182\124\236\111\175\180\067\040\129\178\223\186\062\004\221\227\010\117\219\137\000\246\195\155\096\096\111\008\178\238\021\244\087\175\226\172\006\177\083\120\177\194\239\028\065\141\045\210\134\123\037\039\243\074\024\034\191\010\102\094\084\205\101\056\017\226\206\156\155\181\194\006\234\246\233\057\250\253\056\012\003\092\077\060\147\245\146\043\215\222\132\232\193\021\070\152\137\252\121\108\123\190\005\017\201\216\002\208\170\184\159\185\040\109\214\135\216\103\158\100\144\246\000\116\167\198\008\021\163\070\159\042\068\009\198\243\007\122\228\174\079\010\041\180\208\142\138\058\148\049\156\106\097\017\020\141\041\100\140\074\086\188\098\132\038\199\001\187\020\194\196\046\221\047\015\035\006\104\156\060\193\222\067\150\219\033\217\235\245\006\070\214\003\022\139\038\036\044\017\222\017\010\161\050\201\239\165\129\003\167\143\105\179\008\187\173\208\191\067\135\066\030\017\141\177\217\015\214\231\134\212\145\097\224\062\194\201\116\038\081\186\060\253\176\216\190\017\203\166\226\106\041\007\252\105\228\143\109\231\226\253\255\039\095\058\035\196\131\032\034\054\024\253\217\235\195\198\204\160\036\070\077\010\139\169\055\010\217\200\082\238\005\188\141\046\228\014\114\149\123\099\233\150\070\104\205\146\046\041\214\089\131\171\163\001\046\173\110\107\066\189\025\095\225\165\140\063\172\136\193\005\123\005\104\082\004\022\058\075\252\084\176\002\220\135\167\134\078\149\174\158\208\051\050\128\085\010\251\190\245\013\238\143\099\155\175\008\133\246\058\066\177\215\192\155\044\008\082\112\112\246\160\120\054\158\054\240\239\017\221\170\221\195\095\095\147\070\094\070\062\221\233\125\200\068\209\159\013\217\018\112\162\215\166\159\108\187\141\134\006\223\116\061\082\030\071\253\030\000\038\131\054\233\251\065\205\013\115\142\196\212\168\083\145\022\055\185\068\236\142\011\224\088\067\193\135\075\065\106\163\041\005\090\069\087\251\211\035\196\071\027\250\006\117\064\248\131\195\200\162\047\151\199\187\242\073\164\168\013\088\245\211\253\153\035\117\169\030\016\008\161\092\231\152\197\033\249\040\226\080\101\018\220\194\079\067\213\167\205\190\171\088\165\199\066\024\127\245\073\069\030\000\234\159\224\072\120\063\045\240\094\248\127\126\139\150\230\061\075\067\068\023\180\109\049\094\237\229\042\046\164\104\227\120\215\185\131\176\247\136\160\202\042\010\140\171\073\150\019\216\016\125\117\000\158\117\069\215\119\161\052\197\156\178\158\247\133\217\041\130\028\045\071\167\203\000\186\053\092\178\207\187\104\219\096\211\182\048\222\043\004\098\183\241\099\204\010\104\218\154\126\192\107\210\121\211\126\160\073\236\025\154\146\107\110\066\226\059\002\042\058\112\199\020\227\042\064\147\170\208\239\082\141\163\157\134\068\122\253\111\077\010\217\162\230\130\223\092\039\196\149\136\143\212\195\092\073\047\049\106\058\158\180\157\235\108\112\253\189\082\168\067\234\185\116\068\228\049\172\241\117\145\238\125\074\152\077\098\248\085\156\237\122\167\000\096\055\006\054\244\198\084\210\172\203\237\061\032\239\141\081\029\060\112\042\224\124\185\194\216\021\158\158\136\108\061\007\099\007\124\228\085\011\190\153\203\064\221\170\057\225\017\160\150\074\173\130\104\178\000\184\116\204\222\006\070\154\114\253\020\113\016\165\092\192\011\007\174\204\078\188\239\238\231\016\159\226\239\243\073\155\141\233\180\222\003\081\121\147\092\249\044\091\138\174\164\055\250\222\132\150\237\212\054\083\115\071\082\194\120\255\022\021\104\243\086\109\144\008\077\174\085\031\105\220\135\075\027\143\103\045\218\050\155\148\081\221\020\254\249\177\220\228\054\009\052\212\168\033\103\236\000\107\177\165\131\112\081\217\067\007\148\137\181\012\054\220\254\104\107\096\220\185\196\031\130\076\241\203\087\191\199\239\019\145\039\150\151\197\024\154\198\113\198\254\239\057\176\119\245\048\192\176\030\113\152\163\214\163\240\155\254\066\178\245\040\202\157\110\152\188\060\205\154\093\035\044\249\200\094\170\237\089\007\225\202\116\160\046\090\096\242\126\218\000\096\170\005\010\215\249\132\253\055\150\193\025\117\200\025\140\032\196\066\025\052\190\004\091\225\231\147\129\160\097\001\060\184\130\172\191\162\028\181\111\199\245\014\070\212\214\171\090\184\049\140\101\057\071\136\227\044\152\190\221\090\083\076\120\248\166\174\010\063\144\181\125\241\089\070\241\111\210\179\221\176\201\186\105\235\121\159\116\235\214\203\219\139\207\039\157\236\082\065\159\022\098\159\077\255\018\187\224\198\131\179\096\190\080\243\193\097\211\134\204\204\099\212\193\243\036\088\143\199\191\232\009\072\160\059\217\159\083\236\164\057\134\014\189\220\110\255\094\183\117\114\013\106\111\250\161\252\129\236\212\094\226\194\162\182\181\105\007\224\045\071\011\194\082\114\029\164\004\103\173\236\135\090\047\170\109\120\030\103\183\227\045\156\242\225\240\008\049\054\067\050\101\087\126\187\160\159\053\061\244\176\036\245\054\106\224\173\211\144\187\012\151\021\060\122\071\135\207\066\031\230\003\215\102\163\155\060\027\076\161\161\053\189\007\131\190\031\103\081\206\052\053\031\255\053\110\135\002\121\092\014\230\166\106\204\207\115\085\206\033\010\127\107\184\078\236\006\211\058\235\078\065\052\184\074\221\149\147\237\068\126\139\028\017\047\242\007\158\016\043\208\166\247\177\246\093\192\091\242\107\236\106\234\030\080\185\230\048\041\010\231\162\109\105\131\043\179\170\107\146\129\078\158\239\092\056\147\191\171\092\234\233\010\133\048\245\092\000\234\006\122\248\147\204\065\059\081\016\010\048\110\215\043\229\199\252\177\210\222\222\103\163\145\056\143\047\111\000\001\007\159\059\177\110\077\111\103\202\190\109\042\208\063\126\168\051\055\154\038\085\152\112\181\182\162\046\094\074\108\189\255\196\071\218\030\040\053\255\195\096\032\207\095\029\055\158\094\064\185\039\039\075\026\070\129\008\166\051\009\034\157\084\243\100\225\138\039\211\190\016\041\250\035\133\235\051\230\104\170\247\229\089\039\009\080\074\173\133\073\007\074\213\037\131\094\241\215\106\112\124\041\171\038\195\244\147\035\127\038\234\114\001\171\193\031\202\026\057\086\063\044\240\053\042\160\056\186\007\046\040\054\211\026\247\005\166\164\241\245\224\229\128\069\251\010\217\047\203\225\011\192\088\183\233\233\255\178\026\129\146\175\082\001\095\021\245\140\010\214\179\056\235\057\031\139\031\116\133\034\068\128\178\083\192\159\075\150\106\146\154\028\238\250\173\102\250\035\217\026\004\077\043\020\033\131\206\067\054\211\072\121\104\097\133\206\252\151\005\009\253\016\229\205\060\240\023\240\227\069\134\207\040\150\110\193\195\225\050\100\078\159\176\234\091\235\046\094\210\138\126\112\040\172\188\015\094\112\121\000\048\109\144\077\048\155\122\186\249\202\163\042\138\093\133\026\061\250\079\053\201\062\202\016\235\228\066\070\031\098\123\014\035\196\063\089\198\169\139\057\132\079\113\019\036\003\168\057\203\162\188\074\139\220\060\152\200\225\140\198\023\086\142\136\246\048\001\185\247\101\111\121\252\077\073\150\106\096\201\098\126\060\053\111\083\154\149\103\099\050\242\019\067\082\156\125\179\191\025\144\224\092\029\224\021\024\010\181\093\204\191\061\143\031\201\026\122\042\199\179\040\096\233\031\035\100\009\068\237\043\025\183\033\151\056\149\128\092\060\239\068\183\100\251\100\244\067\020\155\136\230\220\242\176\040\010\211\030\012\031\221\051\071\212\228\097\225\128\230\124\094\225\247\134\234\179\185\059\089\225\231\120\082\203\063\028\234\022\170\194\224\139\127\093\220\127\110\058\251\058\012\069\226\126\204\205\093\233\139\104\175\075\094\247\146\233\004\125\170\092\074\051\244\133\218\120\085\232\136\231\035\063\137\071\190\139\221\072\213\198\177\154\104\191\001\033\118\220\086\149\242\252\016\193\160\081\085\146\103\216\174\254\039\176\030\076\052\102\184\171\046\117\232\057\092\255\060\210\023\197\042\053\065\220\067\002\146\072\075\217\204\161\127\210\219\078\102\016\026\253\163\223\178\116\136\058\152\077\151\142\097\017\149\129\159\116\001\047\024\057\134\240\038\036\186\197\251\011\017\123\094\170\047\148\028\198\024\026\016\063\077\174\129\093\204\027\074\210\245\061\207\034\248\205\109\178\090\134\184\044\247\046\096\035\149\081\223\202\086\232\086\253\096\047\123\022\223\166\075\042\124\031\151\009\109\037\208\254\037\216\224\254\069\217\098\085\169\214\115\086\236\034\116\192\204\227\042\252\211\004\070\169\088\056\168\033\006\085\119\149\231\236\128\104\074\172\175\240\052\094\084\194\169\192\040\038\203\120\225\002\148\069\196\252\014\159\219\093\147\208\159\028\060\245\118\245\156\216\159\084\180\119\204\042\133\149\136\036\117\072\098\193\065\092\213\039\020\227\014\245\115\010\208\018\084\192\121\120\248\204\242\048\076\158\060\037\193\007\050\142\242\123\094\045\191\134\044\174\215\011\217\016\018\128\166\041\130\081\228\042\249\144\201\217\067\187\217\187\111\056\220\178\084\230\231\099\228\199\149\232\208\205\025\064\171\020\172\219\205\055\204\234\202\046\073\102\190\070\118\091\145\212\163\031\137\191\140\056\114\086\130\172\133\113\226\084\072\217\084\116\175\174\097\184\194\130\064\043\176\233\006\029\118\186\081\144\186\008\221\235\090\079\020\189\233\111\227\087\055\006\072\174\230\166\198\184\175\207\231\052\130\156\157\174\098\131\041\056\074\165\057\054\072\048\239\097\175\010\055\114\078\161\000\115\200\219\176\172\178\204\211\112\205\012\180\084\184\206\223\041\169\043\108\079\045\180\034\000\210\188\214\191\125\017\053\127\238\200\232\138\085\197\199\081\202\009\232\176\109\003\198\219\072\123\176\095\107\248\138\163\199\057\065\186\251\181\078\150\073\112\009\187\101\024\028\173\199\168\147\021\105\120\247\234\042\101\177\025\013\190\028\086\049\241\137\036\149\153\051\212\014\090\015\176\026\044\026\155\207\035\165\166\007\039\202\007\135\046\050\228\078\051\026\120\147\024\171\066\115\161\223\110\252\131\205\041\046\220\213\098\038\253\121\184\206\198\026\018\238\247\051\149\209\253\121\077\016\139\131\222\062\147\101\118\169\204\018\032\021\240\233\167\145\121\085\160\163\164\078\238\121\106\152\014\246\204\179\132\188\141\166\250\095\245\010\206\161\228\109\071\119\184\180\143\020\224\155\005\097\198\175\019\062\170\255\055\058\053\103\012\014\044\254\030\020\098\190\081\117\243\202\170\202\010\218\034\245\130\017\173\088\163\159\172\183\104\185\181\080\213\193\236\244\073\198\241\135\187\198\097\109\061\043\128\004\040\140\111\010\107\073\202\220\142\157\047\042\242\180\079\236\065\083\212\096\137\176\230\014\042\249\161\225\151\176\215\131\101\009\040\099\110\186\183\217\066\057\112\049\101\177\093\254\235\195\093\225\109\157\156\100\236\101\006\090\225\113\072\051\223\127\063\169\200\129\219\247\047\200\132\157\246\113\131\151\249\068\183\063\255\198\041\089\208\063\170\057\053\139\232\109\043\121\197\146\184\020\111\186\234\009\174\162\049\233\094\236\184\214\187\192\237\174\097\056\181\249\128\006\016\172\248\139\160\139\115\161\103\210\209\042\220\030\129\254\136\169\013\205\051\246\071\005\125\091\194\186\186\230\100\215\233\043\236\045\002\185\049\228\160\246\154\066\137\071\051\151\129\175\064\184\228\197\254\094\078\024\178\220\073\037\128\119\156\221\205\083\149\140\151\054\052\135\024\001\253\021\124\242\097\152\055\043\092\206\178\087\047\019\167\071\027\041\145\243\190\130\248\239\062\245\072\027\030\009\073\232\014\073\135\030\202\017\014\229\078\005\112\176\148\135\160\097\086\249\190\098\060\048\195\195\009\121\253\178\182\186\070\018\135\108\070\216\085\213\156\030\035\019\139\127\171\009\156\166\036\143\192\021\170\171\227\034\073\025\200\027\108\059\076\079\137\210\153\134\143\207\139\103\234\007\050\013\031\101\137\199\211\111\091\173\169\120\144\065\191\000\168\174\159\255\111\153\048\134\061\048\215\162\186\097\130\085\193\037\207\178\017\112\088\189\088\182\196\208\075\114\010\232\018\039\151\251\050\020\131\071\154\053\125\153\170\053\118\099\026\202\131\177\064\139\061\195\057\117\073\041\114\187\163\250\249\197\192\089\155\181\218\068\097\046\136\191\255\119\054\064\159\079\073\209\164\136\234\193\243\238\224\157\086\071\061\086\012\113\064\086\003\009\162\211\049\229\011\111\119\179\033\202\007\068\235\062\250\042\015\118\088\104\253\181\010\016\136\014\200\189\070\086\189\200\146\102\091\097\115\120\078\188\046\010\006\029\249\109\055\038\094\226\086\169\060\013\079\196\065\214\221\120\167\050\113\051\014\014\125\242\001\175\166\185\115\054\182\032\197\062\043\040\093\130\144\189\213\009\212\060\103\252\175\196\058\146\011\093\039\142\181\227\195\245\177\231\047\077\054\098\154\039\140\221\118\144\009\097\121\179\019\145\139\152\233\190\221\056\042\110\107\235\048\185\210\217\251\033\111\252\084\035\140\138\060\218\251\034\124\154\214\241\077\082\055\059\019\148\057\106\164\211\123\086\064\145\047\026\046\155\035\220\046\044\130\212\240\089\072\064\041\013\041\051\108\109\176\236\241\079\010\247\060\081\116\121\047\165\146\030\229\183\013\181\158\099\076\032\225\127\185\138\250\012\186\091\093\101\240\247\028\242\072\242\247\099\151\116\043\111\102\006\241\118\066\027\225\046\018\055\058\096\026\199\252\219\058\073\231\239\129\169\238\191\162\013\063\077\086\172\138\116\228\124\255\197\139\139\206\210\115\025\154\167\066\253\038\044\008\003\043\022\117\016\133\117\226\040\004\248\090\043\180\036\106\030\253\191\138\128\064\090\240\076\204\209\094\140\232\134\112\002\090\022\204\073\174\034\038\031\232\184\097\168\013\134\012\245\248\162\056\035\064\250\169\140\166\098\134\208\051\096\171\211\054\112\118\217\038\074\046\246\190\033\004\227\207\216\166\120\095\086\140\219\035\225\185\228\093\134\026\148\118\226\127\190\081\051\005\232\121\051\048\128\125\178\047\014\162\059\063\049\096\180\092\078\014\201\157\082\087\172\111\113\221\007\184\193\147\121\051\091\012\047\098\085\051\033\253\143\072\252\249\029\145\049\098\093\198\177\165\022\115\062\223\117\115\044\161\109\160\230\023\174\167\082\068\019\018\251\094\157\176\105\165\100\044\255\085\023\010\070\059\194\254\161\198\155\033\080\012\021\036\066\042\003\101\016\227\088\038\095\177\046\161\070\023\079\219\136\040\168\077\141\138\201\234\031\223\095\077\054\235\054\099\208\142\155\217\187\238\060\064\193\229\129\136\232\213\216\027\218\065\154\201\240\121\231\017\173\008\020\187\212\232\079\009\016\199\075\067\075\113\157\064\022\031\209\216\168\154\178\044\252\221\031\208\252\211\190\252\026\145\122\224\059\089\202\039\216\118\249\144\160\171\239\205\068\058\071\226\060\106\224\231\054\060\141\192\223\013\090\248\061\213\157\041\150\221\006\136\072\154\112\183\193\135\198\164\188\173\123\012\164\161\091\202\255\015\127\252\192\033\151\072\230\225\137\034\050\193\003\194\148\008\235\251\185\107\080\150\162\081\174\187\050\079\189\138\003\082\118\037\211\220\198\159\210\056\210\141\051\005\250\089\196\096\104\026\240\150\206\170\123\159\195\085\083\061\138\007\060\054\211\009\250\022\205\028\083\227\110\005\039\059\224\248\218\184\018\209\065\117\079\094\138\248\192\137\157\152\074\217\017\040\085\136\145\069\223\131\048\155\081\108\139\131\156\090\076\074\094\018\076\181\173\156\228\193\003\019\081\223\124\250\125\208\210\203\016\070\212\161\079\213\203\249\208\219\157\104\246\204\054\149\191\242\009\111\054\205\126\107\215\008\161\144\129\189\238\051\238\247\243\075\173\026\243\120\054\240\016\078\116\052\195\107\119\167\014\045\157\047\131\220\056\070\157\112\009\096\001\064\164\185\034\140\242\028\065\202\097\075\233\074\212\195\159\113\033\242\239\124\206\141\002\188\047\225\161\052\042\211\251\235\214\082\011\078\122\086\076\178\235\166\162\169\170\159\222\240\161\125\188\143\025\044\022\118\205\080\236\046\057\119\075\193\169\190\175\212\245\150\100\015\014\014\197\248\151\159\230\114\226\069\249\154\024\210\175\044\220\219\132\154\112\057\050\033\021\053\050\137\047\070\035\107\087\066\039\076\103\206\058\046\116\204\245\122\026\203\098\026\007\180\253\084\139\106\201\157\233\113\167\174\072\098\145\172\097\005\204\168\086\181\048\007\033\128\225\010\233\198\161\097\147\032\035\087\008\235\054\061\046\240\241\150\065\065\245\005\107\229\080\128\201\131\018\205\154\143\098\140\099\049\020\200\233\004\228\205\163\031\086\140\179\033\099\218\163\163\027\139\089\203\205\082\090\003\136\239\043\056\027\190\157\255\050\036\155\223\073\133\038\216\242\089\138\210\068\064\189\014\053\004\226\178\091\162\034\146\236\096\169\077\162\114\220\212\144\159\136\056\153\236\025\201\235\109\232\190\050\070\183\047\158\131\026\054\094\012\142\171\249\087\081\195\044\207\212\036\211\156\208\099\246\114\024\175\086\243\089\165\096\213\092\022\058\183\177\049\141\067\015\061\194\120\151\023\162\049\141\055\163\243\018\069\079\050\111\018\250\223\034\188\057\173\210\102\077\228\219\215\254\040\149\146\135\252\197\234\082\036\024\044\073\049\234\155\150\095\078\111\246\152\169\158\072\238\065\186\243\072\139\013\155\247\033\200\070\096\040\128\070\120\183\162\031\140\090\071\026\080\025\089\138\048\200\228\050\077\095\188\190\201\243\141\093\201\001\141\006\131\044\202\176\249\199\083\207\210\087\246\053\013\129\062\176\139\181\192\119\228\012\157\102\031\188\191\061\081\159\178\162\244\181\177\086\233\131\043\208\101\061\057\135\245\240\230\166\229\143\120\089\162\090\239\246\129\247\033\242\059\015\090\057\007\100\071\142\015\223\105\224\137\235\140\191\207\105\205\049\080\233\067\212\046\122\061\178\171\131\058\150\243\136\154\147\178\197\188\172\099\048\103\191\029\202\067\149\178\002\175\170\085\220\144\022\164\150\069\049\131\060\071\073\003\024\026\249\070\041\151\207\145\221\229\170\057\193\243\221\230\088\249\236\110\081\222\002\242\046\074\167\073\169\137\067\087\154\206\068\239\138\235\119\012\075\108\045\206\172\142\254\208\232\143\137\159\087\047\217\064\166\022\253\093\187\018\018\168\225\141\215\239\041\215\105\215\004\195\061\155\013\167\214\174\115\024\202\248\075\072\181\017\081\087\039\125\179\220\110\135\058\053\145\010\046\021\084\069\027\052\020\089\020\138\077\097\226\045\162\025\086\241\058\057\040\107\025\222\091\248\163\060\224\153\205\092\127\009\231\115\094\062\224\028\169\201\116\113\193\126\252\139\030\079\224\210\215\044\249\007\092\070\125\062\078\024\020\084\058\029\043\146\151\209\082\041\218\097\006\118\021\146\161\103\168\112\183\004\130\071\058\218\122\187\133\224\165\223\158\102\112\018\136\184\037\063\173\111\248\065\050\117\063\028\112\067\092\129\144\033\241\222\003\021\107\201\186\029\138\200\249\065\082\196\051\145\159\246\029\180\149\029\151\020\158\188\199\169\040\168\036\124\074\038\175\141\038\235\170\081\027\041\046\155\254\053\107\070\137\082\056\061\003\143\150\181\006\103\198\245\093\238\135\255\153\127\216\045\022\223\062\136\047\254\230\153\059\221\032\171\131\139\156\090\118\145\237\085\109\106\245\049\065\233\016\240\074\237\017\107\196\104\072\233\077\222\036\051\195\151\119\034\146\075\119\200\166\216\177\017\163\061\211\111\114\046\131\064\002\083\211\124\095\138\182\132\187\034\226\096\048\015\240\108\132\017\155\013\080\153\182\154\191\094\105\073\090\101\017\245\007\161\218\008\201\120\149\208\164\169\071\250\197\185\104\054\235\076\041\155\148\090\053\252\075\015\218\038\038\070\152\204\011\009\025\192\174\031\185\172\211\138\181\057\095\175\035\204\120\102\135\018\092\153\221","\092\084\011\020\172\156\154\092\249\253\253\244\213\130\100\239\179\056\121\215\156\038\060\224\191\236\013\223\008\111\103\130\195\184\201\033\159\143\078\171\048\103\004\186\058\255\125\084\064\201\131\248\088\145\114\139\068\029\050\170\251\059\238\097\125\252\105\088\004\107\195\130\144\037\199\058\042\229\089\054\167\114\149\162\227\114\168\238\104\127\175\124\176\215\036\197\092\199\099\200\231\036\007\033\037\019\080\041\025\117\005\243\089\028\115\154\036\054\210\136\206\066\083\150\216\109\053\155\047\091\127\081\150\004\073\168\225\106\182\152\170\217\248\001\116\035\245\059\008\032\047\201\167\005\111\011\056\121\176\061\074\171\071\064\074\065\247\169\015\214\017\081\039\023\063\077\115\076\189\146\140\086\036\081\101\071\111\024\046\251\196\170\143\226\170\009\228\250\158\124\184\138\158\115\190\139\064\247\057\160\077\077\232\026\101\252\030\068\118\057\229\155\023\185\152\211\088\153\246\255\129\109\030\091\110\172\253\166\213\142\161\119\157\125\054\093\192\004\194\161\040\202\001\048\194\218\012\190\170\210\081\201\251\057\189\246\242\203\017\118\023\030\219\104\042\112\229\034\001\088\082\211\123\103\210\202\040\231\020\128\197\010\138\230\005\175\001\079\040\045\111\248\253\177\186\062\020\111\100\075\248\062\086\239\157\100\027\254\096\246\150\016\103\125\104\038\217\007\032\040\127\150\013\163\210\070\165\207\224\136\170\236\201\212\097\112\243\175\147\097\099\107\232\208\177\181\004\216\253\095\211\210\223\179\249\211\137\232\235\020\020\238\197\114\223\140\142\112\237\176\097\208\044\202\050\025\152\194\176\034\119\026\203\194\195\148\189\022\164\199\231\080\062\176\217\180\057\216\251\001\224\112\082\147\033\253\058\186\221\201\085\088\170\092\212\080\118\113\086\178\134\113\191\158\028\136\027\255\087\226\018\195\069\185\228\178\194\010\176\000\082\233\059\039\086\079\048\077\139\255\131\046\246\161\191\063\223\096\100\008\027\012\202\223\011\005\138\008\176\214\051\092\175\186\086\166\015\058\202\080\139\148\156\162\015\067\001\029\150\180\196\249\248\069\018\033\200\137\078\013\246\032\086\001\172\212\108\252\048\010\174\000\162\158\255\136\142\099\204\217\209\175\205\078\028\201\147\225\241\003\056\035\139\211\242\099\023\253\037\012\216\075\135\161\017\216\035\247\006\108\096\095\065\217\085\222\204\005\096\214\217\048\209\165\106\015\209\162\249\132\192\018\168\138\141\127\066\083\091\199\162\231\227\049\115\101\164\157\146\238\078\118\003\139\165\200\193\013\073\209\216\073\135\187\252\215\105\217\018\013\234\065\235\241\153\078\121\175\232\099\033\008\005\087\202\024\215\057\130\083\080\114\023\241\048\019\001\199\200\022\112\099\081\251\054\199\183\198\111\160\049\114\177\225\091\094\011\212\073\081\211\070\139\076\165\074\054\015\010\166\180\198\074\075\137\110\022\060\198\168\231\177\058\070\065\251\138\241\052\020\208\027\112\239\245\001\240\235\109\046\154\051\125\048\193\247\164\025\044\091\005\044\218\033\023\218\017\202\083\194\069\027\130\141\059\249\107\199\090\196\187\054\125\084\251\031\248\066\080\164\247\126\222\217\135\136\126\038\169\006\208\114\141\196\129\102\213\219\169\234\019\017\143\100\189\130\089\084\245\238\092\193\112\028\042\091\131\078\002\135\107\185\199\057\022\144\114\070\081\062\024\136\205\205\033\208\190\012\197\001\205\007\195\179\024\081\064\025\081\219\225\142\078\117\136\208\132\057\232\043\179\215\109\039\105\182\119\009\193\136\070\192\002\214\051\231\139\038\110\239\138\230\050\132\204\127\246\138\048\203\072\196\165\071\121\226\175\074\002\046\164\143\149\009\199\230\049\150\093\037\203\004\085\136\233\145\138\175\163\108\008\215\063\069\198\187\100\198\230\053\156\229\213\166\007\068\049\025\251\045\010\147\033\136\092\217\038\117\013\117\171\073\072\128\242\000\248\190\172\057\040\189\046\162\078\046\025\069\150\093\127\063\136\212\248\177\236\225\029\080\138\123\205\197\194\108\139\225\011\202\167\001\072\111\065\026\005\253\206\047\080\008\090\125\175\014\054\031\033\061\135\156\048\211\092\084\000\198\176\073\100\214\169\218\103\044\176\211\088\230\082\185\118\097\083\250\002\226\230\244\203\102\020\011\201\123\005\255\072\175\002\198\245\188\098\205\106\167\131\208\207\207\158\081\218\251\053\246\097\052\056\010\048\174\201\204\251\098\009\121\217\213\024\036\151\112\115\170\209\202\082\039\230\024\163\244\103\225\204\019\252\225\039\225\147\222\025\233\228\232\032\002\213\097\238\005\065\114\065\221\020\044\246\171\252\195\118\230\197\108\026\233\008\025\024\136\043\132\050\027\131\015\163\198\033\211\099\030\168\235\196\251\130\230\088\187\015\205\110\086\025\140\090\094\190\169\006\202\234\193\077\165\095\237\216\232\181\073\168\096\047\055\208\120\214\246\066\111\022\226\082\134\211\184\082\000\196\204\144\028\221\180\140\096\017\214\205\049\221\107\156\013\188\049\117\181\008\180\247\072\168\111\141\016\102\068\032\119\041\101\213\036\204\166\043\084\064\140\075\128\234\183\034\179\222\148\209\030\018\250\111\252\036\131\222\199\106\014\139\189\109\043\110\107\003\081\231\062\094\076\209\100\045\124\233\167\186\182\204\184\147\117\188\062\250\019\213\111\209\194\237\016\244\202\006\016\106\163\234\107\093\177\156\052\201\158\050\153\200\007\206\093\235\173\217\057\142\221\225\006\176\137\113\125\029\112\207\133\196\145\072\000\083\105\156\106\234\100\139\189\196\166\052\142\174\094\178\185\027\205\024\006\030\225\090\131\128\193\072\158\065\090\090\201\001\247\195\148\107\131\035\212\064\225\133\114\115\195\205\020\212\099\037\103\186\201\033\070\122\188\171\071\240\068\240\201\137\121\210\130\141\221\245\043\099\239\011\250\068\101\231\213\039\047\015\184\216\161\102\238\010\191\038\177\041\061\209\045\013\076\121\136\130\142\000\008\143\152\191\238\010\092\033\207\107\002\170\229\004\089\209\115\216\021\199\057\053\007\200\073\022\071\179\005\012\074\203\193\223\108\088\237\099\101\028\223\100\224\104\215\241\225\048\071\129\127\112\026\231\146\204\222\247\196\034\212\061\025\167\034\192\141\074\021\169\105\118\135\047\055\102\121\001\020\100\151\137\086\146\010\128\233\218\218\045\150\158\186\109\136\164\089\105\191\213\059\006\147\135\170\030\251\117\165\086\114\093\127\226\002\123\015\241\213\059\126\116\022\108\222\081\129\130\108\243\202\001\123\246\030\245\199\053\141\101\040\103\184\045\176\028\172\152\206\229\101\153\111\011\230\216\235\024\060\186\026\234\135\226\013\244\002\032\115\026\222\059\010\091\018\198\204\234\024\180\144\082\091\028\198\234\188\247\034\084\144\017\155\152\178\193\207\193\122\239\025\248\028\158\046\107\121\012\026\212\018\209\210\108\148\017\159\167\223\014\088\180\174\124\185\226\100\126\135\251\025\203\145\236\155\223\039\199\100\106\105\234\210\010\150\205\236\230\088\137\244\103\182\140\197\185\247\147\193\111\020\252\080\033\075\200\016\146\116\171\036\206\248\106\186\118\208\075\091\100\155\081\250\088\159\232\112\227\189\155\019\028\023\110\063\004\013\134\203\203\089\150\018\183\114\116\083\085\170\066\123\021\201\184\052\135\018\012\102\036\199\246\089\004\015\232\051\078\087\172\211\147\128\241\079\189\042\219\228\224\187\014\083\224\081\087\230\183\163\067\099\151\149\042\091\018\114\025\039\148\072\242\174\024\134\164\027\245\152\130\040\206\191\076\205\175\111\095\242\034\188\151\083\194\208\200\082\126\203\117\069\071\133\191\127\148\241\232\041\049\008\115\180\219\087\138\071\192\147\108\056\167\063\201\154\045\133\081\101\129\215\118\214\121\190\111\059\121\231\192\224\156\184\240\253\176\168\091\238\176\007\124\126\023\127\112\239\171\003\243\132\232\255\021\162\244\210\083\191\243\159\069\136\213\114\164\083\131\080\035\080\194\152\121\190\155\052\000\146\172\210\152\043\000\005\211\087\153\147\183\244\200\010\131\161\177\172\196\044\106\205\032\162\247\247\057\111\065\219\220\206\035\118\068\080\055\198\225\234\127\024\173\227\126\187\237\001\039\094\175\018\199\111\181\078\174\181\251\022\174\224\213\028\108\217\113\025\185\111\068\103\063\011\190\104\195\063\136\182\060\044\040\049\114\244\175\065\053\202\010\144\009\045\069\039\162\171\216\133\004\236\177\002\159\105\231\149\023\194\023\132\016\145\191\154\077\073\080\071\223\004\162\024\039\212\164\157\029\151\236\033\115\145\234\242\162\188\128\035\017\104\212\145\064\173\149\196\002\011\130\079\211\114\104\174\217\007\196\117\089\232\153\235\210\076\230\181\171\233\107\140\252\246\017\131\204\113\098\212\176\248\133\096\239\114\058\095\251\166\237\123\054\115\065\238\014\252\205\210\002\212\128\017\175\247\124\219\018\125\091\209\021\066\109\237\127\228\084\184\172\054\209\207\139\015\159\112\056\054\163\100\044\103\216\245\190\152\137\079\231\016\212\095\217\011\154\036\142\199\126\064\108\072\083\247\056\049\133\107\096\035\002\219\043\198\077\058\211\034\154\022\113\030\008\223\234\043\079\049\104\006\057\254\147\173\243\144\178\164\145\232\121\190\233\255\250\143\145\058\131\205\047\162\046\056\202\232\202\129\035\049\065\000\222\055\134\125\046\143\238\244\166\174\125\033\156\221\094\242\174\115\158\019\108\227\160\204\126\046\130\079\128\073\198\011\185\195\057\081\010\017\218\243\224\115\139\154\153\158\202\103\048\242\093\079\104\165\186\131\253\035\048\076\045\091\068\123\169\238\071\226\010\235\099\017\130\001\126\077\163\233\078\206\168\141\153\097\188\151\087\013\019\193\122\025\189\148\250\176\242\046\053\252\038\016\239\233\035\101\126\028\034\234\048\218\098\055\133\037\231\237\088\035\206\236\057\126\132\161\065\121\182\022\210\057\198\064\214\135\190\160\207\104\216\221\114\195\129\214\124\095\163\076\159\215\054\248\153\153\179\227\103\108\161\250\000\056\067\090\201\231\078\129\172\114\150\116\188\210\107\017\230\057\048\245\090\126\164\013\061\185\028\168\177\254\018\026\247\021\102\245\129\246\178\251\225\039\037\042\020\204\002\142\083\120\223\075\091\050\148\006\093\098\002\197\101\243\145\054\163\113\065\221\193\115\147\223\190\238\094\031\156\097\174\180\120\007\078\072\054\217\176\058\173\229\198\209\251\088\142\159\152\095\044\066\117\205\025\016\116\107\169\206\123\058\027\028\112\014\073\067\191\065\001\162\030\244\028\219\194\101\200\005\202\121\200\074\029\205\121\204\137\011\162\238\024\135\213\098\059\018\122\218\102\013\179\137\233\211\059\255\231\124\175\123\167\136\140\160\179\250\098\214\089\103\181\173\083\114\114\165\043\118\247\255\106\036\242\110\087\205\215\133\088\007\045\009\033\179\243\149\050\092\160\172\085\077\228\105\060\017\124\025\003\000\135\203\030\077\054\100\220\185\157\032\200\043\077\170\178\178\232\185\191\138\078\201\054\065\050\214\057\236\189\026\050\150\055\198\118\081\236\004\246\109\232\220\046\140\077\117\183\234\033\005\015\165\013\161\218\212\025\181\226\092\001\037\078\008\204\132\007\010\224\188\154\252\093\235\073\014\161\226\224\022\143\108\007\127\248\005\153\218\174\051\166\170\235\061\227\232\101\076\157\161\062\101\127\036\195\031\010\097\063\007\203\078\149\022\230\140\196\143\218\217\227\075\032\170\237\022\187\174\077\232\200\047\178\080\149\011\034\204\043\037\091\171\103\045\197\176\140\098\162\039\047\080\247\102\220\139\080\202\227\129\004\126\159\025\124\180\253\247\204\064\040\197\164\122\010\246\106\032\190\083\107\023\149\000\070\144\059\133\112\016\132\173\197\240\167\136\230\159\219\113\246\157\049\128\178\073\175\223\044\005\228\242\027\231\105\104\027\070\219\064\218\145\247\199\100\021\248\130\153\175\061\005\188\199\011\086\251\086\053\028\148\218\002\114\070\129\211\136\116\097\013\171\026\214\185\195\192\005\122\070\141\154\019\107\083\157\201\035\108\137\160\098\135\066\174\095\040\008\076\086\012\201\010\146\040\125\035\230\143\025\031\009\054\050\231\197\163\251\169\066\200\120\086\249\097\150\040\122\121\044\229\052\049\140\156\242\133\033\025\058\158\107\230\188\157\152\248\132\121\117\001\190\134\123\028\107\195\054\198\218\132\123\065\036\227\203\070\130\020\045\154\096\024\013\170\024\046\190\093\061\074\111\111\125\240\252\145\215\070\152\064\245\107\083\055\162\030\246\080\180\224\196\124\102\089\174\067\146\050\118\138\107\235\055\163\051\152\240\106\213\006\121\001\009\186\207\003\043\113\052\225\070\158\056\012\043\183\223\173\174\081\188\073\003\049\195\139\097\130\170\113\245\011\248\188\193\120\009\104\080\225\236\227\184\019\041\203\035\200\224\233\250\124\021\139\219\067\072\152\044\174\142\010\076\206\136\116\138\047\181\133\021\108\081\237\160\007\195\173\078\154\149\208\183\047\239\167\160\138\102\137\086\242\098\133\173\095\208\172\225\255\017\154\025\124\142\074\166\255\042\097\030\092\079\172\082\250\121\056\069\207\200\027\156\170\026\224\175\066\223\035\186\056\122\040\185\228\201\190\010\089\119\054\163\049\065\071\007\198\060\244\138\113\018\108\158\131\082\148\062\164\006\168\098\051\002\171\022\185\143\056\059\223\178\136\160\086\129\147\075\167\090\161\091\088\033\101\178\083\131\201\103\137\018\023\157\164\252\103\227\117\238\238\200\183\169\188\156\196\115\194\169\159\030\254\131\032\007\165\210\099\097\213\021\231\219\218\171\194\007\149\206\235\018\119\028\108\168\081\161\147\028\132\001\080\150\178\160\105\186\095\056\108\034\222\052\053\205\132\105\197\163\125\230\239\238\123\246\188\167\143\239\236\164\088\198\181\251\016\184\228\059\206\194\037\219\018\207\015\045\121\199\214\236\089\145\119\133\168\044\060\185\207\142\191\211\084\039\007\075\013\030\188\024\163\212\068\088\172\090\117\091\108\091\058\023\234\077\134\190\173\069\083\205\027\032\061\179\232\080\011\041\217\084\101\142\195\238\175\023\034\162\228\028\089\248\002\181\024\147\033\049\095\037\117\188\130\204\224\172\077\184\057\187\138\126\099\244\240\183\219\211\011\216\010\071\178\208\137\209\137\135\242\004\099\215\029\254\206\025\214\082\135\151\093\255\014\209\233\069\011\128\065\179\254\168\170\016\151\209\158\035\104\132\221\128\014\105\150\017\048\238\205\008\190\220\044\172\117\056\195\215\144\136\067\122\044\179\170\218\253\110\017\008\096\047\220\020\155\192\133\200\154\007\108\189\254\030\026\224\167\053\043\129\034\197\040\147\175\132\181\069\112\214\241\033\047\254\152\056\182\170\212\008\216\179\130\078\164\001\127\217\205\004\193\222\070\170\250\250\148\107\074\220\177\156\138\228\155\012\174\005\030\187\010\176\083\079\116\196\217\118\124\234\245\107\026\016\049\153\174\183\195\027\078\159\056\047\120\236\041\015\235\003\051\239\035\046\066\229\231\165\045\053\054\124\148\064\082\125\006\153\029\061\239\070\005\224\230\136\125\024\006\147\025\102\077\177\185\171\111\186\024\179\174\001\098\135\175\169\210\044\189\035\227\106\085\170\076\124\009\049\010\228\187\064\020\090\232\014\018\119\057\117\209\183\014\200\032\144\132\145\202\044\204\174\019\082\005\246\043\229\028\024\190\078\094\132\020\119\189\135\187\096\239\098\105\202\071\009\222\115\215\005\015\165\222\149\163\210\118\096\169\007\065\164\040\019\011\007\048\254\067\165\115\218\161\076\238\065\211\064\216\139\033\115\021\023\104\115\052\044\188\028\215\112\173\213\180\198\085\166\064\082\124\188\171\238\158\068\105\012\050\158\069\253\024\079\025\138\182\164\064\151\115\174\107\141\175\146\156\244\136\192\192\085\140\252\229\130\104\199\096\201\186\238\115\062\064\147\064\063\056\110\160\093\186\196\157\020\253\139\189\015\077\165\150\047\123\101\253\163\140\242\201\219\123\065\152\203\130\238\252\053\083\103\092\003\017\211\178\070\097\087\164\012\165\233\049\241\099\020\025\133\237\114\225\007\061\173\205\202\241\040\000\008\249\173\088\102\074\062\220\056\035\228\110\088\014\129\022\060\093\078\168\187\004\167\000\010\116\231\100\122\021\198\141\059\150\072\174\063\138\007\039\213\065\039\070\130\019\016\154\204\252\080\213\010\094\021\019\084\218\123\158\077\000\157\040\009\039\047\171\055\176\014\219\194\239\169\099\018\184\232\181\238\240\087\184\007\019\013\101\056\151\167\239\039\168\210\179\019\221\180\254\091\004\052\070\140\204\129\064\026\030\082\066\112\157\032\214\185\244\097\064\079\084\178\169\220\043\035\201\079\223\160\161\150\203\172\197\071\003\123\056\023\179\233\114\098\243\198\114\250\161\174\225\189\020\221\093\246\002\137\243\203\090\148\171\003\216\174\184\194\137\007\152\070\034\179\144\227\180\108\225\255\231\203\108\200\244\174\024\239\050\017\103\083\241\112\012\012\032\157\090\174\000\249\017\250\046\022\141\236\050\024\188\121\071\089\205\178\224\199\156\003\067\051\009\167\147\012\161\051\214\235\074\082\001\075\033\054\094\060\003\226\249\227\255\115\156\112\027\053\091\245\222\176\247\039\140\181\132\130\074\207\145\062\108\231\025\217\189\179\172\183\088\095\226\191\056\055\054\171\245\109\146\217\090\189\191\079\155\254\145\033\208\171\004\229\221\216\129\221\063\048\211\034\180\230\036\005\224\025\158\242\000\087\088\163\205\058\073\178\058\098\150\204\126\011\228\090\107\090\184\160\112\152\119\235\049\081\146\219\084\184\104\104\202\233\125\255\116\040\077\249\083\215\012\000\146\156\240\071\102\188\145\130\145\019\049\235\020\187\084\101\235\140\227\241\055\144\059\089\201\081\017\009\249\141\179\214\222\044\082\212\018\011\068\226\136\094\027\074\152\021\073\193\133\062\249\143\203\042\104\183\161\212\127\127\047\254\210\181\040\054\104\108\191\238\231\095\143\128\205\253\226\182\138\184\175\029\204\201\240\068\255\091\015\104\120\201\247\132\184\010\145\051\087\114\154\000\227\105\021\141\140\173\126\240\181\073\243\182\177\097\100\134\174\195\179\200\192\026\250\102\029\069\008\203\009\255\109\040\025\167\103\180\203\066\013\251\017\248\126\174\101\028\113\164\096\228\164\235\063\252\006\083\061\128\074\185\229\055\081\172\031\194\003\036\190\153\027\192\117\157\022\225\253\188\175\164\210\254\033\075\123\016\104\119\108\059\146\143\123\059\249\108\255\197\060\021\215\007\178\096\227\010\087\193\231\215\246\173\158\190\162\146\205\085\019\061\192\060\189\184\021\090\001\253\147\063\195\071\143\219\113\109\059\143\094\035\203\126\004\183\032\039\040\047\193\001\166\030\094\038\251\146\250\079\236\232\219\151\151\023\007\078\160\191\110\134\230\007\026\066\239\100\023\245\183\239\076\052\237\217\245\133\174\226\067\051\207\111\243\217\194\042\014\119\073\082\031\060\062\017\038\186\233\105\012\137\234\227\142\130\221\157\169\198\035\146\246\223\108\200\137\000\063\031\199\100\178\182\153\042\122\228\060\113\215\178\002\158\194\239\242\070\048\175\253\097\223\049\055\188\119\120\157\042\095\030\175\145\105\110\138\126\071\023\121\090\150\246\207\214\186\017\001\087\205\040\251\032\138\039\131\170\204\203\096\198\170\224\051\251\106\062\250\195\075\053\048\181\098\199\049\075\073\083\184\000\095\154\177\203\103\183\040\123\093\182\117\166\143\044\105\205\149\031\186\084\000\171\213\142\089\200\185\069\012\246\188\019\003\106\207\130\065\071\156\223\148\229\097\008\249\047\120\247\182\225\251\024\168\213\040\218\029\020\108\095\179\249\164\140\162\155\224\078\142\196\001\104\085\162\161\070\025\085\240\102\184\176\207\164\240\211\054\251\002\019\041\044\222\030\234\227\025\094\223\020\164\145\202\117\111\191\229\058\104\173\071\226\054\217\231\175\205\063\074\192\202\021\081\019\183\211\090\097\107\235\242\081\081\126\247\113\024\242\067\025\242\226\164\080\031\107\161\197\239\242\166\195\015\233\201\174\232\090\184\115\155\201\238\042\089\137\221\062\224\229\073\149\113\067\061\062\145\160\199\154\180\213\208\208\065\161\131\001\104\223\075\047\088\177\177\198\083\204\003\232\229\004\080\154\006\186\237\084\187\195\015\200\201\019\213\226\095\020\103\105\177\161\156\189\162\153\241\246\215\052\119\216\137\058\135\219\240\058\200\201\152\017\025\152\058\212\111\062\190\162\118\191\184\253\190\146\250\034\077\011\251\017\002\046\077\059\162\056\187\038\173\162\149\109\121\005\050\074\101\137\199\198\065\012\144\193\063\203\144\049\227\031\089\223\157\252\033\066\205\146\047\058\100\190\103\160\217\070\068\042\123\113\021\184\101\003\213\109\059\108\187\248\031\142\113\024\219\004\177\048\098\150\009\157\105\221\028\168\140\192\159\173\167\034\238\131\231\199\117\048\125\041\027\049\016\107\242\068\222\015\203\165\177\214\090\045\094\120\089\033\078\228\156\162\062\180\253\127\144\012\166\227\160\079\141\149\175\161\254\029\237\191\082\063\068\192\085\235\055\199\019\193\125\234\162\246\026\159\168\253\193\158\086\220\174\067\188\213\008\076\119\185\002\073\216\070\206\220\180\006\213\177\049\073\203\215\181\090\020\206\051\212\211\163\061\090\186\147\152\203\240\033\010\194\016\221\139\015\161\055\206\027\252\165\154\179\125\170\167\003\149\138\186\011\065\240\130\121\140\134\118\122\101\065\123\065\047\249\162\248\029\165\122\206\107\180\118\081\233\076\163\054\240\103\126\219\195\157\247\103\036\041\075\023\117\203\191\044\207\007\228\163\193\021\153\017\020\163\033\004\013\120\213\151\098\022\157\216\068\161\070\055\096\152\139\060\064\008\148\227\110\024\193\076\157\141\120\007\199\228\096\145\229\237\052\233\036\141\075\218\111\232\077\129\144\014\094\188\101\022\107\176\228\199\138\236\196\067\248\120\238\124\095\248\200\041\222\189\048\126\188\213\095\136\024\119\127\185\228\063\159\111\178\134\246\192\003\154\140\023\135\006\045\238\230\201\159\054\160\255\208\099\157\163\004\089\035\056\081\152\143\225\105\230\253\116\219\051\182\226\026\078\070\245\060\247\034\201\146\027\239\195\112\171\226\219\094\057\203\113\036\073\139\063\213\042\111\138\213\160\039\065\239\162\026\043\202\104\085\073\147\161\168\106\183\059\232\164\020\135\048\208\216\129\253\239\174\243\051\095\120\052\043\060\237\082\157\035\060\021\094\028\223\098\099\254\150\041\192\097\217\161\203\207\214\086\161\181\210\206\114\255\150\160\230\038\155\244\127\177\144\143\114\020\042\002\016\102\225\236\073\046\114\024\223\012\109\208\043\171\061\028\041\180\144\122\116\119\187\068\203\024\104\058\019\083\101\181\177\229\054\114\224\035\232\239\110\222\156\233\140\008\208\085\167\091\222\238\118\216\111\161\200\171\010\025\214\036\199\123\242\045\123\246\091\073\240\029\180\147\026\240\210\204\040\229\001\174\074\150\096\057\086\002\091\016\013\224\223\209\107\078\223\069\082\080\028\056\093\116\113\230\153\104\248\027\137\116\202\134\217\243\085\162\165\219\184\104\105\235\199\024\151\019\158\211\245\208\057\118\159\181\035\032\237\233\130\239\068\245\246\057\080\152\197\195\127\186\095\015\192\079\213\211\213\133\057\007\033\125\112\161\204\126\110\205\045\226\205\120\160\086\122\116\203\209\196\109\104\136\005\158\153\050\005\110\017\207\011\231\143\243\147\177\166\167\215\230\224\123\177\148\030\113\214\078\025\241\082\101\026\020\074\072\001\168\122\032\119\099\014\079\128\104\017\079\198\203\138\090\143\170\157\082\215\010\095\131\023\190\238\208\001\252\039\063\039\042\004\044\026\064\093\049\145\199\048\018\186\254\090\085\107\191\027\074\045\094\086\193\042\197\087\032\209\197\070\210\239\023\033\239\193\007\104\045\027\164\155\146\130\011\090\071\110\174\078\225\038\234\213\213\111\047\110\168\245\199\123\226\093\075\177\115\056\054\182\163\115\103\136\214\132\030\076\079\076\223\127\189\079\176\243\207\036\186\117\176\243\017\099\240\154\012\010\225\156\176\045\064\104\081\189\224\251\210\055\085\157\089\116\223\032\243\096\015\134\203\184\109\230\004\089\038\180\202\146\052\059\193\119\131\051\041\227\252\222\208\213\239\242\217\009\146\037\061\031\114\113\071\198\183\080\112\114\202\245\058\060\103\039\209\155\130\165\126\133\036\224\088\009\099\141\045\154\110\079\128\243\142\195\059\227\029\004\252\211\245\073\019\170\116\024\098\060\172\097\069\214\118\224\165\084\156\089\088\132\050\025\042\085\081\016\254\056\246\124\224\098\020\096\167\103\070\124\152\024\164\188\093\129\245\060\225\228\066\233\016\097\227\187\041\139\099\121\225\110\249\078\003\169\012\203\164\025\178\090\011\191\176\198\153\164\097\184\154\149\085\050\175\043\089\217\002\236\112\173\075\066\007\161\100\047\076\050\142\186\163\106\242\139\039\063\081\066\114\056\192\082\112\180\176\006\020\224\242\212\191\024\165\148\057\082\191\053\078\175\233\235\086\095\121\159\079\225\181\228\130\019\066\198\104\135\002\157\149\182\010\090\054\051\067\084\062\120\211\221\022\231\235\222\018\023\027\037\251\249\021\112\133\138\064\135\075\194\028\173\025\120\099\003\149\224\020\074\040\198\038\158\045\052\222\228\217\213\011\026\136\230\025\127\206\008\129\167\023\103\093\127\077\054\003\217\048\078\101\030\097\249\175\067\013\226\209\007\248\080\211\234\206\064\170\029\131\141\127\083\120\124\045\070\067\149\104\147\099\196\130\249\108\246\163\207\213\116\176\185\179\215\117\062\086\079\237\137\125\104\177\019\141\114\096\208\048\127\088\238\034\072\244\130\235\144\108\178\108\171\145\120\137\152\120\185\054\095\252\159\115\151\179\200\186\129\161\017\102\158\027\035\219\205\114\035\152\139\170\052\076\156\130\181\233\178\001\119\194\090\009\023\205\184\097\104\112\115\027\160\129\185\039\087\170\111\054\138\229\009\037\214\230\007\059\221\167\045\199\244\238\068\132\159\148\249\250\234\229\023\025\095\170\067\003\167\238\177\253\235\027\226\232\106\109\152\059\008\125\026\176\246\005\203\226\255\096\128\051\013\123\105\053\237\224\132\036\098\033\131\218\200\008\248\172\003\108\082\004\186\012\122\064\093\033\190\091\063\166\255\041\183\007\125\156\176\041\167\008\105\184\120\160\237\183\162\169\159\136\000\236\069\124\157\107\093\156\233\124\040\188\001\128\223\101\012\107\045\072\241\007\003\039\013\221\092\090\199\132\051\240\215\241\131\035\012\112\099\093\076\138\043\091\212\237\202\004\067\041\254\214\192\024\143\004\053\213\143\067\070\171\005\214\162\001\135\029\155\015\113\009\165\148\051\233\104\085\109\050\091\088\048\222\218\004\149\076\177\096\104\239\021\076\206\068\024\136\129\221\080\178\139\110\046\194\172\007\231\113\055\226\139\090\041\167\059\033\200\155\235\130\073\117\014\054\158\059\035\125\046\030\142\236\164\035\098\026\081\245\114\230\079\178\053\118\226\142\076\186\041\019\155\253\079\074\031\198\123\132\135\024\103\073\219\173\104\224\162\213\142\078\040\206\080\104\225\145\123\124\193\191\007\033\233\215\082\077\165\221\130\204\248\192\146\249\092\198\110\035\250\216\016\157\006\106\124\094\135\017\109\240\053\255\084\240\205\203\234\228\220\043\021\238\192\208\007\097\246\101\111\018\046\243\027\027\005\097\068\045\236\125\016\156\031\181\015\130\025\006\194\089\094\222\121\159\060\254\102\106\183\218\229\043\227\251\201\067\049\051\232\040\233\030\059\032\087\170\073\194\167\074\170\161\034\009\191\191\012\034\002\231\017\180\210\087\060\254\098\129\098\118\110\089\184\195\147\151\244\174\216\245\001\188\247\003\067\051\253\000\101\238\146\140\031\018\030\255\182\190\065\079\186\010\177\014\125\122\207\192\122\160\116\199\137\178\005\101\206\051\030\222\171\146\032\002\147\095\224\148\193\194\086\160\194\065\150\068\148\166\053\143\110\027\075\126\022\168\168\225\150\208\209\175\224\194\088\098\218\185\136\029\252\038\135\232\045\016\250\149\237\060\167\227\171\245\190\017\132\184\214\040\196\178\096\239\097\175\004\037\040\227\182\010\244\087\086\124\153\183\255\248\023\154\062\149\193\107\214\229\032\028\085\134\059\039\159\238\024\007\065\152\239\224\254\004\094\147\087\225\025\243\157\122\223\027\055\229\210\231\128\199\185\094\197\030\091\161\167\104\255\049\098\025\152\156\052\207\094\107\239\213\143\254\092\051\117\169\022\098\095\169\122\114\053\251\018\091\110\098\169\158\061\091\233\204\053\160\126\040\032\191\040\247\155\184\246\106\055\042\075\068\134\211\058\060\027\056\045\240\123\095\083\169\021\108\229\155\089\171\046\057\112\078\175\154\254\139\120\106\240\023\060\210\220\162\149\193\078\064\053\117\255\086\129\149\005\073\021\183\083\156\227\006\089\138\226\063\138\230\177\014\254\251\114\148\180\003\016\098\103\009\037\251\154\195\066\221\169\206\134\201\018\169\051\251\184\227\238\077\038\131\106\004\022\044\178\232\104\058\192\136\033\133\144\069\130\152\130\008\138\221\085\074\114\207\010\221\075\118\023\058\135\044\242\164\156\162\241\033\169\148\121\173\156\169\127\135\208\022\181\082\045\122\181\253\009\046\188\120\058\037\004\199\120\192\201\191\059\001\105\215\085\133\025\119\161\146\118\168\171\052\221\224\166\226\149\208\100\122\209\185\031\185\249\150\034\117\242\147\108\020\171\210\032\087\234\202\008\089\024\004\249\188\129\056\109\252\183\164\166\110\028\247\250\187\073\043\128\237\087\185\189\204\086\135\071\137\007\013\221\089\167\151\067\205\173\207\160\047\197\080\036\214\205\093\014\153\063\192\050\250\004\123\144\227\245\001\180\184\050\001\216\124\146\095\239\116\234\064\175\017\250\016\089\103\245\163\109\227\077\159\195\171\134\147\049\230\196\102\224\165\195\130\094\030\004\166\239\157\154\164\022\006\045\195\039\204\151\090\205\143\102\182\064\226\047\068\037\113\159\057\254\244\069\064\166\234\229\063\108\167\113\078\083\214\119\014\237\151\243\229\090\071\085\119\004\178\201\047\212\244\113\089\172\238\075\221\074\066\036\157\141\019\117\074\053\149\147\183\235\192\203\013\208\019\078\054\251\237\104\006\007\059\077\005\055\233\096\133\133\151\142\162\100\224\227\241\241\036\062\245\043\120\116\187\124\038\072\167\151\253\091\062\094\100\151\173\175\017\026\039\199\244\178\236\174\052\071\050\238\101\057\173\041\185\234\088\016\211\144\197\053\047\140\080\136\014\247\181\126\214\046\196\073\069\172\185\114\008\084\143\103\087\169\226\001\120\105\003\200\221\083\231\189\086\130\076\045\149\161\074\241\111\247\085\100\138\157\145\208\014\232\039\152\213\001\047\192\111\238\149\102\121\134\113\197\043\089\250\206\016\011\243\210\127\031\160\090\194\167\177\059\174\054\118\235\012\212\170\121\096\171\124\248\040\123\098\038\207\126\082\170\085\198\184\140\138\242\111\048\107\211\072\052\184\167\124\188\001\094\250\240\063\176\096\139\041\166\096\145\169\215\079\124\167\004\129\191\236\109\101\190\100\107\119\076\251\234\231\191\158\220\247\193\114\191\123\103\238\215\072\000\148\018\007\113\133\118\104\192\108\053\226\162\219\137\126\055\240\247\235\109\022\202\117\246\214\098\103\187\053\126\186\129\170\003\172\134\196\174\084\093\223\240\014\216\042\099\213\213\239\217\026\188\171\097\213\152\208\056\154\023\140\251\100\087\203\119\155\178\021\072\080\249\211\200\122\034\004\111\090\055\095\142\009\142\231\174\163\247\230\050\045\137\194\100\025\074\253\223\245\140\167\011\017\037\190\124\081\235\026\138\163\238\253\041\255\169\138\186\121\187\025\051\180\202\207\030\020\051\216\121\178\033\221\057\167\057\031\234\176\200\230\097\141\068\199\071\162\162\084\027\211\226\158\122\252\134\019\089\255\130\085\188\078\126\030\176\084\121\123\197\242\005\019\248\178\131\105\137\105\078\030\169\227\243\252\226\012\131\160\101\047\010\108\020\124\212\246\114\234\025\255\239\232\117\015\153\169\230\074\069\003\159\075\048\092\200\094\096\136\116\248\212\145\086\140\030\213\219\223\109\118\139\134\137\254\038\008\076\240\009\212\164\059\129\057\124\006\012\220\114\210\225\202\085\057\161\047\210\121\151\092\216\197\217\051\247\065\208\018\142\079\098\186\168\151\049\222\085\235\046\197\186\154\134\013\072\195\140\081\102\142\033\029\050\066\097\161\180\116\062\079\032\194\120\058\191\005\045\237\015\185\246\000\018\038\184\116\164\245\073\051\214\046\242\064\226\235\071\058\164\062\243\160\033\059\210\209\138\225\056\215\194\158\158\167\228\195\070\030\244\164\014\224\007\149\248\000\194\025\153\215\150\062\234\065\128\130\133\068\092\147\206\029\092\026\227\192\150\142\147\025\071\234\046\079\229\037\076\102\100\085\150\219\064\088\023\113\234\030\194\056\239\162\042\075\205\232\090\199\013\057\215\120\244\091\179\225\216\172\045\082\000\166\026\129\203\070\007\142\123\139\006\180\022\127\210\142\209\144\053\163\185\080\241\193\210\042\097\048\035\100\133\027\128\212\252\134\035\123\027\124\125\004\178\144\002\063\039\072\244\129\050\120\012\141\002\009\153\246\020\069\047\242\120\178\048\206\026\187\123\254\103\114\019\133\112\090\148\182\224\241\218\249\067\134\129\242\100\215\151\047\133\229\239\093\024\073\075\120\191\105\075\226\086\053\234\242\167\067\038\006\012\248\227\178\040\249\036\133\112\011\131\036\245\110\012\236\065\141\164\018\212\252\084\026\173\167\105\211\031\141\052\021\047\205\186\027\221\041\045\115\083\037\242\193\255\087\164\141\202\051\032\128\114\040\099\236\166\058\142\209\120\022\248\070\087\119\009\021\124\026\112\085\184\071\080\234\196\040\095\131\058\194\055\049\054\148\251\053\151\035\178\146\102\213\026\057\138\243\105\073\182\045\055\210\157\066\176\148\216\186\242\228\146\151\150\253\246\187\090\013\198\157\007\193\148\101\193\108\201\097\063\077\052\144\001\081\064\045\045\085\167\188\219\151\092\203\190\242\196\106\003\223\079\027\101\124\011\145\159\000\182\017\054\255\022\166\068\178\000\143\209\146\024\012\041\182\035\246\180\109\128\117\190\052\178\229\250\240\084\136\248\107\202\219\131\045\151\000\053\023\106\185\163\193\185\109\133\101\179\068\087\160\178\021\163\044\066\049\185\220\123\039\028\147\000\106\167\127\038\098\248\100\108\204\017\022\106\163\021\219\141\061\184\215\085\112\208\167\145\244\251\239\072\127\229\080\148\166\182\074\144\088\220\074\056\185\128\056\219\163\059\157\045\036\153\183\194\192\197\154\184\203\144\187\029\228\218\148\019\208\235\175\080\020\137\071\115\188\221\210\075\070\247\150\162\124\110\248\074\133\232\238\003\039\236\070\075\168\038\185","\023\151\077\042\064\162\059\060\085\234\197\215\208\186\183\106\233\249\230\013\047\063\185\083\247\142\012\137\108\226\146\193\126\058\161\185\036\168\216\148\236\058\204\201\048\239\007\105\152\138\040\224\043\060\126\095\025\130\250\181\196\010\223\202\191\185\032\165\173\090\041\101\047\029\186\158\209\188\061\199\241\090\167\128\106\216\241\214\170\174\150\210\163\039\034\004\188\122\016\073\128\210\188\044\208\243\030\123\047\220\075\192\247\126\101\035\087\189\073\108\252\104\189\138\128\121\111\031\255\070\088\086\178\029\073\137\010\111\013\106\029\050\167\102\027\027\187\081\079\076\231\123\085\121\014\160\035\052\099\020\217\175\183\212\229\058\149\013\076\123\250\138\200\114\205\144\196\048\157\174\134\100\110\218\064\240\191\000\228\054\251\104\008\209\151\230\073\034\189\191\236\199\207\160\173\125\211\006\002\085\222\139\179\200\225\054\215\001\151\017\016\001\068\236\008\097\130\012\191\083\056\230\001\005\202\152\103\235\139\143\167\193\150\204\181\000\081\238\082\013\152\004\185\133\121\003\211\033\030\171\120\110\095\226\013\139\127\004\253\038\174\134\156\213\097\150\220\203\129\181\241\102\188\034\170\197\099\150\145\191\182\040\069\041\200\225\053\231\069\011\102\149\017\115\179\107\057\242\161\185\191\088\164\059\162\245\209\219\185\176\243\216\189\101\243\254\090\120\240\147\052\068\116\152\000\041\051\194\197\232\231\206\026\053\093\172\222\107\136\186\149\076\175\027\106\066\184\216\013\084\142\242\103\210\172\070\196\204\100\118\140\216\192\066\202\197\123\067\152\242\247\027\085\127\224\121\078\116\230\209\057\147\099\100\241\070\126\235\208\134\219\109\204\189\055\043\218\238\031\130\058\080\162\023\252\090\025\158\029\203\098\086\123\234\244\186\031\098\215\239\103\043\241\239\196\196\183\231\102\063\178\150\154\077\166\022\070\147\230\231\143\030\049\154\215\151\152\140\164\182\177\057\123\174\064\122\088\212\250\164\021\112\073\190\050\219\163\103\146\049\151\149\192\186\017\115\051\077\096\152\106\000\035\187\100\233\042\116\187\108\016\224\190\198\130\106\124\121\143\246\042\145\191\044\122\089\218\118\103\243\044\083\093\000\209\016\209\123\057\089\001\158\053\127\134\120\159\003\102\066\118\057\034\189\233\134\131\061\048\111\063\236\215\061\214\209\109\182\079\121\101\155\208\026\160\015\252\181\252\008\118\097\246\176\074\196\087\115\204\181\006\209\114\000\101\114\233\180\185\195\138\209\182\230\189\155\186\039\216\149\139\140\213\023\091\095\008\116\196\103\139\040\052\090\252\234\145\209\109\023\123\020\096\199\078\170\018\049\134\090\090\074\085\169\076\188\069\059\198\098\029\190\010\017\159\094\217\171\150\148\103\079\118\061\174\007\211\203\020\056\239\072\205\172\178\029\043\055\207\225\024\247\211\076\185\147\104\154\164\003\221\008\202\111\042\220\209\011\216\163\083\072\148\043\040\172\065\163\001\092\233\144\183\212\095\206\069\240\189\077\143\059\209\217\146\139\148\139\223\241\149\108\240\230\006\153\085\215\158\086\180\082\088\036\214\223\095\043\207\167\044\057\229\054\140\158\177\126\247\153\058\064\083\068\168\207\015\128\164\073\254\215\245\186\230\223\192\152\103\121\202\051\198\176\014\203\145\222\140\000\180\214\127\000\126\181\041\228\111\161\098\126\102\131\114\189\140\200\079\223\115\083\125\082\073\166\079\211\053\178\022\011\214\022\212\136\060\100\227\242\054\093\152\100\207\082\239\158\193\229\080\239\114\150\145\053\067\062\035\205\119\213\116\003\221\241\108\170\217\065\177\212\135\078\190\139\059\003\072\132\009\251\251\070\166\152\132\156\034\097\229\028\123\207\040\129\089\169\008\135\221\089\140\099\229\230\041\044\022\040\074\093\168\189\093\111\001\122\168\106\028\128\100\115\043\088\074\064\010\123\179\005\082\240\243\175\095\036\232\000\104\217\204\016\044\128\195\244\064\133\156\026\252\153\086\054\015\120\199\252\075\002\066\173\108\048\031\034\238\012\199\124\013\182\036\102\061\219\131\124\248\174\003\104\211\215\221\120\138\130\181\255\219\147\150\147\251\246\114\098\020\013\229\120\063\123\079\029\153\249\075\115\036\227\238\166\144\247\067\080\022\080\037\189\180\135\011\099\044\083\106\126\098\065\029\232\029\040\205\029\152\107\126\144\070\240\007\119\018\240\021\037\240\051\127\164\178\032\080\031\192\057\128\176\022\108\197\143\031\212\020\232\210\098\036\025\056\173\053\030\172\134\197\230\237\216\018\121\230\134\079\012\213\167\103\120\048\171\223\124\230\141\100\157\149\222\036\057\036\216\043\252\221\015\198\169\173\144\118\025\167\114\150\133\113\025\174\103\138\126\105\022\037\161\166\119\239\219\021\080\131\205\189\131\000\110\150\026\123\174\017\141\073\229\093\107\025\173\144\063\104\080\055\036\085\187\131\140\122\162\106\228\073\174\018\162\027\237\215\098\071\009\094\182\101\104\042\205\149\178\013\045\156\151\162\071\212\168\229\204\213\142\073\138\095\196\196\211\141\134\158\001\090\096\099\060\045\231\006\031\229\088\234\115\091\209\243\221\173\030\098\172\037\151\050\214\194\249\097\247\180\025\095\000\173\083\246\227\105\230\120\198\127\123\154\044\206\244\208\135\184\208\101\205\174\255\155\086\099\149\201\155\025\074\157\082\165\219\249\204\052\100\145\134\213\076\022\101\250\204\026\127\107\113\236\109\108\074\147\000\162\042\051\177\076\161\241\148\224\152\169\234\125\146\164\096\247\071\120\052\108\202\098\204\085\020\057\024\154\133\116\046\253\011\122\231\066\092\147\253\088\231\179\107\032\058\241\161\012\082\181\161\040\006\054\096\243\055\073\139\041\138\170\164\116\098\068\168\142\227\079\202\193\208\164\216\103\181\022\206\135\237\224\136\058\075\079\253\161\148\003\033\219\030\083\179\109\112\129\049\120\132\012\068\007\148\152\051\218\134\080\233\133\181\155\171\242\211\115\133\140\249\094\220\130\171\069\099\232\184\253\074\250\124\155\074\177\221\181\161\248\131\153\185\101\249\165\126\224\178\120\170\225\156\121\157\179\079\252\244\144\024\195\031\089\139\156\138\231\041\075\019\029\188\216\051\189\161\029\062\245\160\065\240\088\014\226\171\034\025\151\203\140\072\025\047\036\158\108\021\176\205\216\231\232\097\034\103\022\054\161\026\173\254\255\184\079\067\230\229\083\025\087\117\240\053\163\243\108\215\076\200\031\255\096\253\061\179\008\017\077\102\082\162\005\110\162\103\002\016\130\032\069\046\146\226\195\148\074\205\028\248\174\112\228\042\140\054\013\176\123\138\113\111\135\235\131\102\136\222\109\149\255\157\021\223\175\192\103\204\079\012\198\108\246\162\146\093\080\068\106\052\185\156\165\049\202\025\107\088\073\187\195\108\088\108\034\235\125\083\065\184\177\057\079\007\241\177\057\201\163\035\232\166\123\192\198\236\166\208\122\050\171\103\159\219\017\035\252\061\208\145\089\209\022\205\128\186\221\023\229\238\116\021\159\129\042\055\114\018\017\000\189\220\048\182\128\171\172\133\175\090\057\128\090\174\000\149\081\034\050\072\227\017\113\083\200\118\169\228\181\199\149\215\164\249\085\163\136\095\079\027\150\189\149\133\251\126\191\113\054\217\180\234\235\050\082\181\217\205\198\222\237\073\248\125\042\129\013\199\171\121\088\124\021\103\198\208\075\118\089\152\120\021\226\104\015\183\048\122\068\044\011\059\007\137\041\064\078\068\215\075\079\206\249\048\169\229\198\022\137\192\072\093\053\110\150\198\062\096\076\095\081\022\211\171\002\034\255\116\137\186\033\201\047\179\117\184\157\218\103\181\227\132\207\084\227\062\072\093\208\043\149\172\015\103\204\076\042\248\038\077\059\221\095\255\055\046\016\040\192\204\148\255\104\157\017\003\233\031\025\062\234\242\052\076\110\216\072\191\024\178\170\005\057\044\166\253\013\187\025\094\048\025\033\149\223\145\190\092\183\089\231\142\049\000\166\164\250\000\055\248\153\150\011\218\156\169\216\047\128\184\040\121\145\010\244\223\082\030\036\027\036\122\076\242\080\174\183\126\109\007\127\133\042\056\220\137\061\187\017\015\249\018\226\091\240\023\116\198\206\226\087\049\251\049\157\199\028\155\239\033\137\035\091\163\168\033\139\201\172\147\017\055\251\017\074\212\245\181\028\028\015\244\198\054\197\134\018\025\125\238\016\097\250\240\201\241\001\046\008\223\220\010\063\001\169\223\120\100\208\140\242\098\158\211\016\013\050\217\059\207\219\213\192\220\224\161\069\210\152\006\009\107\019\221\131\086\025\170\077\135\187\159\130\120\099\135\015\025\107\161\093\127\192\224\239\201\091\223\166\105\247\237\108\121\223\017\100\051\173\186\107\000\204\147\020\225\028\242\146\213\244\078\176\153\067\163\214\208\212\142\061\139\194\207\200\109\145\191\055\172\104\181\230\059\027\241\206\114\022\056\240\200\181\163\087\013\021\106\122\084\151\086\061\022\179\068\213\014\148\014\011\122\030\208\059\124\156\085\253\105\184\161\136\033\218\225\125\040\000\008\127\145\208\230\030\012\135\145\249\178\152\005\211\089\253\156\139\073\246\103\186\104\223\237\104\088\137\169\152\147\164\142\124\133\060\244\081\135\116\053\176\083\090\145\194\102\217\208\032\011\161\179\081\240\069\124\184\147\068\219\024\098\255\144\085\042\149\061\042\078\086\220\251\200\252\209\251\058\184\061\132\246\188\018\175\007\168\146\033\124\170\041\195\129\082\023\223\148\136\176\037\160\031\220\081\066\065\199\252\097\197\095\102\250\021\204\207\055\162\158\230\206\105\171\027\169\047\138\043\175\070\123\045\233\164\171\021\015\018\044\165\150\190\104\000\200\183\190\230\148\029\195\125\103\094\096\192\007\202\065\152\238\218\095\191\082\156\103\093\199\026\247\129\059\002\241\029\150\074\181\105\041\120\158\181\195\080\051\250\240\088\025\134\210\150\087\022\174\101\114\034\231\209\182\049\088\167\097\229\230\126\057\193\073\247\088\129\160\011\108\074\102\173\187\015\229\006\219\218\070\200\208\178\174\059\199\161\133\027\150\212\036\186\017\091\084\040\166\212\217\254\151\242\027\161\208\109\151\128\166\051\080\227\118\196\112\035\250\236\132\044\183\066\092\118\205\237\007\005\102\253\228\088\100\126\200\152\063\169\147\250\168\050\023\016\054\248\226\009\190\016\157\072\250\141\040\200\170\156\213\110\253\171\194\204\139\239\195\029\143\083\232\043\106\059\126\167\092\197\019\218\169\101\248\251\011\223\132\101\180\021\149\008\133\060\041\128\131\098\002\177\048\208\100\043\005\135\112\235\044\045\047\156\093\100\176\024\145\100\069\225\244\016\247\238\000\214\171\000\099\102\003\009\165\188\084\020\139\179\250\013\060\244\157\141\137\023\229\078\243\252\112\058\084\074\026\083\173\196\015\099\155\187\088\180\020\050\069\125\254\077\062\042\252\133\119\238\028\057\200\247\037\194\043\097\203\035\047\115\138\195\071\198\077\053\122\199\068\052\170\039\235\158\131\040\035\052\230\034\046\007\070\069\077\036\248\009\213\196\026\116\004\050\172\229\074\237\222\172\103\205\010\171\140\001\171\140\067\153\041\073\176\250\174\046\079\132\005\004\131\111\223\253\222\077\146\078\173\050\075\172\134\139\041\163\098\038\086\013\203\222\173\037\061\251\033\243\217\035\080\112\043\239\077\034\181\089\243\160\056\249\080\194\128\191\118\157\148\243\218\122\131\230\086\208\126\105\234\253\065\181\051\018\035\005\140\164\136\249\111\252\075\205\081\158\105\169\161\058\197\087\218\183\118\009\106\234\058\245\054\188\146\071\221\052\033\205\188\159\162\010\216\094\124\190\158\216\241\240\110\048\052\249\108\108\181\009\091\003\202\134\131\004\126\197\029\235\192\138\229\034\091\081\202\217\204\239\109\014\130\076\000\084\125\019\091\090\187\249\015\085\185\061\031\050\250\104\063\074\159\138\010\158\177\119\036\136\075\129\024\088\244\219\238\099\152\222\170\230\236\184\075\231\212\208\083\184\108\110\127\034\255\048\141\002\007\173\017\160\084\198\241\047\207\148\195\206\063\183\182\105\147\184\187\102\143\156\202\235\137\086\154\236\014\215\105\129\044\245\214\187\149\074\110\222\052\052\190\045\180\051\180\177\081\130\218\029\202\198\040\225\129\051\176\035\180\162\051\200\236\141\066\111\193\121\112\226\254\061\133\113\214\250\061\191\224\057\147\157\077\139\186\040\228\252\180\141\176\071\039\008\111\050\078\061\066\182\114\031\198\088\005\201\018\218\060\233\031\094\047\078\220\106\207\117\142\211\236\162\066\036\174\030\244\096\007\171\223\162\009\136\077\139\007\079\108\170\066\007\219\191\103\136\012\230\106\001\162\181\105\047\216\202\085\245\186\179\178\251\034\045\186\109\072\044\246\150\053\246\051\074\041\090\099\101\186\141\143\151\219\005\034\183\031\096\035\180\224\071\148\239\152\236\002\126\211\138\140\102\137\099\176\051\239\211\174\066\068\137\222\193\095\207\035\114\148\147\028\001\204\092\121\154\148\222\099\186\227\207\194\021\001\189\083\145\232\136\152\181\240\243\219\054\015\049\154\150\086\225\121\074\104\252\073\093\242\194\061\065\039\198\147\048\244\156\069\072\086\147\222\003\032\246\060\155\138\147\141\017\231\130\203\111\100\200\015\124\006\001\197\193\109\201\070\121\216\002\072\087\114\137\243\067\240\066\171\082\041\159\118\113\132\097\249\179\241\094\164\203\120\220\183\048\003\156\152\009\041\100\108\066\171\063\073\142\161\184\149\226\188\252\240\086\025\228\178\230\091\124\090\063\242\228\130\072\234\210\024\237\142\180\062\206\198\123\125\051\168\234\163\018\120\207\254\010\031\196\159\070\188\198\017\021\037\103\191\003\108\075\023\169\180\219\045\012\230\155\247\023\092\067\135\171\053\252\124\160\108\223\131\163\173\023\087\110\024\211\142\043\238\224\029\226\036\022\123\022\211\195\112\108\091\183\171\061\114\073\236\173\010\086\110\007\030\195\178\077\110\178\074\114\254\148\004\126\062\145\041\027\196\121\066\075\049\185\074\019\108\105\058\134\145\069\040\159\223\119\141\018\085\220\160\127\245\199\201\009\020\041\099\150\161\186\174\119\059\185\000\191\058\161\065\206\194\098\149\084\127\134\116\046\056\119\137\131\207\217\253\252\220\179\194\011\040\165\099\079\075\006\198\249\117\137\186\126\199\107\062\003\123\106\016\157\247\072\137\227\044\144\122\147\093\060\212\201\090\004\168\222\140\036\241\096\200\200\019\137\045\128\246\215\113\152\209\036\169\229\052\131\216\084\148\213\226\248\194\227\135\053\064\237\118\136\220\122\091\129\073\099\074\108\045\076\210\190\161\141\149\110\231\150\062\157\033\102\083\240\064\238\240\242\166\127\023\018\179\051\161\204\218\142\030\116\063\239\012\211\194\206\188\162\160\102\209\026\015\015\064\226\003\212\153\192\208\130\103\242\226\116\041\057\041\230\007\168\079\054\167\003\210\229\026\036\205\142\176\211\070\043\133\186\007\127\166\114\125\094\085\151\063\194\076\072\164\198\251\235\087\088\013\132\036\100\121\218\061\206\146\095\097\204\023\130\175\183\251\146\035\210\038\245\026\098\169\175\102\114\106\203\228\054\199\164\061\166\010\180\122\046\039\143\106\229\056\047\121\090\078\132\215\249\139\177\127\207\042\146\082\232\117\066\082\200\024\132\024\206\006\035\120\135\185\020\023\089\128\030\207\079\191\043\054\080\110\072\033\024\182\103\121\028\065\186\126\178\008\005\209\173\103\112\220\170\168\144\132\219\214\015\216\193\049\226\180\100\126\062\072\134\248\000\058\212\103\170\152\032\183\154\078\156\181\057\091\030\141\110\006\091\085\106\042\145\115\103\216\149\208\193\019\189\227\128\170\134\051\161\085\146\172\027\129\035\127\183\086\125\010\019\213\245\202\026\174\007\062\144\088\139\041\252\044\007\170\054\211\105\040\079\014\002\020\118\026\036\152\235\247\125\171\084\188\017\233\130\030\087\066\065\235\225\007\102\123\056\108\001\235\178\243\188\205\045\243\157\082\242\136\177\002\096\005\055\111\086\248\027\037\119\137\005\138\235\116\224\062\009\100\000\010\102\127\190\025\160\031\093\016\238\065\090\140\067\051\014\094\173\018\074\062\250\233\046\197\153\249\065\228\223\074\131\138\202\192\252\176\152\220\028\019\178\072\114\200\141\020\131\020\213\252\112\071\122\222\225\222\156\155\007\233\002\090\210\181\242\034\132\243\063\184\092\035\163\229\056\012\166\215\166\165\006\069\007\233\252\023\142\211\246\128\094\237\183\166\133\198\148\197\159\201\243\038\068\116\122\132\154\237\120\188\017\096\157\200\209\225\213\170\229\005\227\222\216\231\186\023\051\051\072\239\171\197\152\045\178\180\170\216\226\182\234\164\027\026\223\035\153\139\148\183\137\236\120\225\045\023\229\050\195\036\008\231\056\175\063\087\149\100\155\078\122\199\153\118\106\003\146\158\129\219\212\039\151\101\213\221\147\254\161\124\183\016\203\222\058\129\099\061\249\044\249\228\158\114\166\173\091\079\152\029\200\103\153\027\135\088\126\033\147\150\041\086\132\036\012\220\069\129\159\064\219\160\162\251\006\032\066\242\220\147\180\178\237\084\141\050\055\162\166\131\101\050\111\243\036\005\233\042\144\068\012\190\107\209\108\060\093\012\104\118\144\107\173\109\184\065\053\059\085\113\033\006\046\203\151\133\193\155\060\030\064\046\021\038\085\136\162\066\097\075\184\254\127\224\034\030\136\208\004\165\037\079\219\240\125\253\067\020\128\027\024\041\207\125\200\184\022\136\105\195\228\054\101\082\199\237\051\243\035\163\026\012\101\112\070\195\005\122\250\228\213\014\012\003\233\201\042\107\217\250\087\166\041\038\028\170\174\162\055\054\196\102\036\104\179\252\082\199\147\004\240\062\088\027\210\178\130\005\134\136\207\094\077\209\117\057\223\083\010\212\090\246\045\148\221\044\255\024\200\244\097\104\154\166\037\149\036\208\150\238\232\023\032\006\102\041\136\198\015\171\033\174\249\178\092\223\117\150\182\170\116\200\050\152\099\184\168\178\235\192\174\049\193\194\004\067\050\232\140\145\069\116\189\110\094\150\195\153\241\249\076\141\088\135\219\147\221\018\107\157\035\095\085\126\196\153\109\117\233\244\172\164\166\120\200\044\125\190\040\255\174\066\173\009\118\145\073\136\046\082\023\248\075\211\090\193\240\245\101\127\253\157\017\070\163\240\157\232\039\228\210\122\019\232\217\174\108\111\197\064\231\069\094\073\206\118\178\130\032\042\098\159\044\246\020\015\115\129\205\178\051\122\035\023\171\106\215\145\100\111\188\034\169\109\068\137\254\078\170\209\185\208\201\097\075\134\141\186\227\217\119\138\030\170\168\156\243\002\175\148\054\202\253\111\126\037\080\245\054\086\150\196\164\112\077\221\184\118\110\123\042\234\039\030\027\196\252\040\008\037\129\071\169\167\140\166\176\222\058\039\063\097\227\078\047\123\224\189\224\034\193\041\083\178\109\169\135\243\199\041\095\215\211\020\022\214\182\085\199\092\141\139\022\186\103\188\076\240\003\131\075\223\045\208\122\068\113\001\111\247\167\208\209\104\072\141\126\234\033\171\035\042\002\054\059\250\138\219\093\070\254\251\062\235\232\085\083\247\118\209\235\025\236\010\021\072\214\137\124\113\139\255\013\101\077\085\020\111\238\052\134\014\160\201\090\214\112\193\080\203\245\029\150\214\082\119\083\150\183\242\159\254\110\110\100\001\055\073\003\033\025\060\190\170\037\128\214\195\049\210\122\116\207\139\213\069\175\156\166\125\015\057\234\094\218\228\025\255\101\098\081\057\157\246\243\015\078\193\080\135\066\151\016\249\076\240\227\017\180\049\135\038\145\054\253\146\186\028\067\144\170\142\008\027\082\216\065\089\003\041\144\232\111\193\043\156\054\208\250\040\186\127\143\111\065\251\154\149\251\045\146\107\241\050\074\048\254\218\206\177\222\085\025\082\126\040\003\028\007\155\128\158\090\046\020\027\094\213\152\244\076\043\251\058\058\185\168\227\255\068\068\177\108\117\090\061\254\067\189\170\061\085\145\020\084\183\044\069\185\209\247\194\204\086\019\004\137\251\235\093\133\069\112\113\074\082\097\193\191\040\174\250\203\074\181\144\036\167\032\029\232\081\243\058\116\091\204\082\090\175\044\122\006\030\108\031\050\170\189\089\057\160\058\120\176\157\182\119\179\156\134\130\189\238\172\224\155\080\057\247\084\093\245\020\081\077\108\032\034\074\091\181\230\255\020\226\085\188\216\079\013\053\221\082\239\100\138\149\115\156\220\183\246\071\129\152\125\003\233\067\155\081\230\038\059\022\187\118\225\014\036\164\108\248\095\172\067\010\065\162\030\035\135\138\123\157\150\080\009\058\074\237\144\236\169\104\061\035\207\172\013\084\132\065\207\032\026\105\001\077\012\015\220\048\002\221\152\001\024\195\205\217\106\007\130\088\015\148\048\064\075\046\180\180\175\207\019\080\020\111\093\080\202\155\211\072\058\208\104\196\034\240\068\191\116\065\195\118\005\092\120\182\053\194\043\032\160\009\061\187\178\187\046\068\119\218\197\092\085\007\115\233\139\080\202\126\015\110\104\178\008\239\241\233\019\000\100\212\232\249\132\217\191\180\241\003\204\173\076\208\224\019\230\163\150\108\051\235\244\025\121\202\166\058\005\040\091\232\090\147\173\043\088\015\161\089\068\119\032\186\056\060\030\021\077\056\160\068\214\050\097\137\251\216\116\111\019\189\120\156\021\091\230\033\090\234\193\160\132\012\136\233\098\236\210\024\223\190\203\136\161\124\134\217\157\013\048\102\034\035\070\093\170\084\197\135\132\229\168\160\025\205\003\199\245\160\212\058\042\144\009\218\022\002\013\206\037\075\214\214\213\183\217\172\143\254\218\144\019\153\177\083\036\206\005\050\062\002\070\169\137\143\003\206\133\076\004\210\203\103\137\098\079\017\150\227\001\013\246\156\109\232\090\108\101\220\041\021\071\018\150\161\128\142\183\214\055\254\203\093\229\158\019\107\189\239\157\132\058\109\246\108\155\014\214\030\251\085\062\189\245\022\243\035\050\049\098\162\091\165\186\107\104\188\251\175\068\183\194\237\124\026\196\106\216\148\086\114\205\048\183\250\034\071\181\204\132\126\247\058\123\020\207\201\028\180\000\026\222\019\116\139\076\023\245\076\178\046\089\181\051\252\056\024\026\238\112\230\014\058\156\181\064\116\041\103\143\013\097\137\150\237\105\241\136\091\224\118\119\018\113\081\150\172\042\159\065\210\088\063\048\075\009\221\187\120\164\068\164\211\188\226\096\127\137\188\074\110\075\137\060\069\247\180\065\164\139\213\006\064\205\048\090\171\149\164\179\054\227\037\185\097\127\132\241\051\121\153\089\031\046\013\254\016\072\210\091\184\182\037\159\215\191\113\065\112\211\195\140\247\218\233\062\231\126\236\025\112\244\248\243\163\171\202\097\054\141\189\099\060\088\098\037\166\245\079\143\109\166\205\044\164\157\073\046\207\132\138\192\074\122\157\014\043\020\214\134\217\079\230\179\159\172\043\183\108\196\120\096\123\226\046\187\107\181\112\236\235\107\032\216\220\100\232\021\098\195\139\219\236\061\191\025\082\116\177\034\049\023\130\052\172\092\142\161\153\119\233\055\007\123\048\067\057\253\134\012\126\084\025\054\034\081\089\048\175\141\128\128\243\142\001\052\219\113\220\129\158\165\248\151\250\126\221\235\170\173\166\250\251\037\239\079\015\106\022\009\021\163\165\072\019\097\046\097\082\247\124\124\144\033\060\255\233\019\101\007\163\162\014\163\224\226\034\003\100\002\179\014\087\233\119\007\106\210\125\113\100\115\219\180\072\126\180\088\185\119\033\107\011\146\053\223\163\083\030\172\092\157\126\108\109\240\023\021\007\057\138\095\022\014\210\139\105\202\196\039\220\055\208\044\201\046\232\091\164\245\162\001\248\238\137\151\198\081\255\194\196\213\000\028\182\173\154\023\078\067\075\086\215\232\206\026\239\231\057\229\159\005\062\213\078\120\164\063\189\122\174\033\009\083\083\032\147\106\191\122\092\013\150\165\197\248\131\099\027\013\161\091\159\204\063\034\161\219\158\080\010\188\214\120\024\117\045\220\118\102\206\207\133\021\045\123\003\173\035\039\248\035\005\095\053\141\155\250\212\157\120\123\243\002\255\049\213\062\115\122\092\052\238\101\142\125\075\120\144\249\200\080\179\246\164\110\113\125\161\057\038\015\177\226\063\113\158\094\125\164\060\239\109\206\214\238\140\030\094\213\121\121\213\083\120\070\041\065\250\099\194\233\110\149\015\225\173\151\183\113\111\170\178\150\233\087\250\194\196\255\071\231\010\222\117\079\022\005\132\020\233\186\017\135\206\009\048\201\219\028\010\096\191\201\056\254\144\033\184\003\125\205\196\231\067\121\028\150\127\246\250\161\241\072\102\127\157\078\138\137\008\161\021\242\044\221\036\151\111\052\185\205\033\026\250\082\048\009\246\115\076\124\067\150\216\062\076\025\085\002\043\165\063\214\033\230\142\075\244\140\107\072\237\000\249\229\204\145\133\245\173\085\251\141\054\072\050\136\249\070\122\212\005\165\120\203\048\140\187\230\093\151\120\061\034\248\109\060\227\014\055\147\156\249\228\090\159\151\093\228\195\172\199\144\195\029\104\184\252\056\033\042\099\228\132\233\144\235\213\074\044\111\240\068\179\253\160\064\162\188\242\067\251\143\184\147\072\028\056\146\233\159\160\070\177\139\017\198\165\061\193\088\229\169\253\024\045\153\060\197\056\231\125\061\118\085\170\180\106\164\118\148\194\033\156\165\080\193\223\100\165\038\034\128\021\169\115\181\061\075\046\186\054\124\005\081\043\178\201\039\248\078\208\050\071\094\218\026\035\148\141\133\000\175\226\095\162\056\129\134\019\036\049\167\026\252\228\050\179\158\075\099\019\109\007\165\193\168\127\163\026\118\076\237\208\246\142\038\233\095\071\054\074\032\224\218\130\054\087\050\026\072\126\228\159\229\153\182\135\055\076\009\089\099\160\131\219\178\202\094\068\215\236\046\103\169\203\143\074\038\018\148\055\224\192\083\159\119\058\173\150\071\180\018\166\213\143\043\152\160\255\177\032\207\233\018\248\091\100\173\003\151\184\046\249\192\242\248\027\107\063\222\192\233\157\085\204\076\142\238\113\215\009\010\154\086\027\097\206\123\002\118\195\004\219\152\224\255\024\243\145\148\030\217\209\068\118\091\194\063\175\190\168\139\188\187\077\095\029\098\129\039\244\029\220\183\093\159\074\148\113\254\030\041\144\181\212\255\170\089\240\160\254\169\045\159\061\145\180\225\028\138\205\056\022\096\128\151\052\014\138\067\050\118\255\031\127\190\202\039\022\048\036\117\206\130\139\206\055\102\125\011\217\213\057\091\162\187\151\003\016\060\083\154\087\067\108\129\136\094\027\026\027\228\113\158\220\043\167\233\085\075\230\141\073\029\181\018\053\188\182\156\211\176\107\017\122\128\127\236\080\042\084\140\237\018\002\038\121\182\076\005\251\170\211\017\028\197\063\090\022\216\143\051\148\079\182\067\151\053\054\038\023\026\229\070\219\174\197\137\120\100\221\101\149\149\188\036\134\222\216\131\008\019\151\254\231\181\188\040\079\024\012\207\191\145\132\231\091\031\012\151\171\170\092\197\156\118\041\125\079\217\041\171\115\087\141\180\036\113\182\063\152\119\022\214\171\017\206\117\098\057\197\079\110\004\191\098\126\194\209\238\021\146\246\233\192\005\095\167\182\214\093\214\072\233\084\219\100\179\007\052\184\135\247\147\250\111\055\051\214\254\255\232\022\231\116\000\098\124\186\156\068\050\215\120\158\095\187\227\126\150\080\127\075\230\033\125\130\102\233\165\137\244\101\225\178\001\238\248\088\146\158\175\093\191\129\085\125\085\130\099\144\077\163\188\080\013\022\154\254\055\204\022\071\226\217\111\144\092\115\151\135\111\056\160\210\153\128\169\219\073\091\079\017\163\085\198\154\014\202\061\124\049\233\076\230\104\152\003\090\193\248\074\218\227\177\169\039\180\213\244\077\199\036\014\199\206\182\229\153\000\171\154\182\035\240\218\115\200\162\114\197\044\159\056\190\181\067\163\046\181\158\022\190\024\116\042\185\245\087\227\181\129\230\244\231\033\161\220\225\044\101\164\145\083\160\140\042\131\195\097\032\109\124\050\169\109\037\206\209\117\122\133\250\022\136\105\235\012\226\075\180\251\160\172\129\073\076\247\245\247\183\009\091\192\091\164\161\141\105\173\180\018\203\191\248\024\050\201\196\112\222\058\099\037\245\079\074\089\109\189\168\162\209\205\130\049\254\073\229\141\009\146\012\181\140\016\171\247\035\085\230\222\230\081\182\121\246\092\188\184\249\056\011\029\176\115\194\247\229\191\034\008\029\128\109\244\027\191\254\027\110\191\116\248\009\161\138\138\163\017\031\072\148\129\083\077\002\244\236\039\204\124\160\082\021\134\223\185\208\010\074\144\251\036\074\060\136\065\140\218\208\097\082\082\073\228\166\005\186\167\089\051\016\137\096\231\150\233\073\007\120\110\044\250\010\120\038\089\045\047\069\089\057\053\000\122\068\138\001\009\057\192\094\024\041\071\107\161\163\198\095\152\176\089\255\066\010\073\021\213\080\063\206\148\014\093\134\236\092\186\097\193\066\203\165\102\144\255\027\228\156\104\151\217\179\100\227\226\095\234\106\159\241\104\057\211\165\190\104\019\001\137\238\163\178\063\083\208\162\016\109\193\188\124\107\095\165\152\163\180\083\037\057\038\207\129\019\002\015\048\164\131\084\060\180\012\021\062\056\074\012\121\134\199\182\185\033\146\029\061\104\183\220\130\145\019\251\241\110\138\141\013\054\052\214\048\054\083\196\052\135\048\004\021\153\033\148\124\234\129\092\053\249\202\011\110\080\191\079\037\053\186\243\196\064\093\192\230\038\218\012\149\215\115\081\133\193\254\074\027\205\032\209\190\242\034\077\070\184\115\160\244\038\112\220\218\048\051\192\200\158\198\060\020\181\156\111\143\135\206\119\175\094\250\210\150\018\136\233\137\221\157\059\054\086\134\017\193\068\075\080\008\026\092\069\003\088\147\223\205\109\005\039\153\147\040\011\202\238\164\143\113\205\064\045\166\141\045\022\158\081\049\179\209\002\026\241\119\207\240\111\042\046\196\199\044\077\166\166\099\012\132\165\090\226\210\233\067\110\017\043\073\041\109\094\011\227\190\181\169\169\134\156\166\214\202\201\210\117\062\251\003\054\220\232\230\213\228\043\087\218\218\011\010\010\139\076\029\065\132\153\058\062\213\152\141\191\004\227\167\085\091\058\241\240\105\211\003\215\047\111\199\229\144\231\114\041\236\049\056\124\244\232\154\146\112\212\246\007\012\100\104\061\066\124\104\066\097\072\170\039\084\173\238\251\253\169\039\109\139\104\066\186\174\049\168\170\064\164\057\158\143\022\237\210\099\033\068\045\135\168\137\114\006\221\142\082\195\237\216\167\015\041\217\058\065\064\024\031\122\002\068\137\123\217\101\151\125\179\210\239\169\010\184\183\041\101\223\165\245\080\085\254\032\089\141\109\056\009\044\213\149\083\125\159\017\213\046\181\085\182\044\064\104\089\208\170\080\081\178\134\239\204\109\170\205\147\149\136\202\041\165\145\075\216\251\132\246\212\082\178\130\255\047\181\145\213\079\131\254\055\113\191\033\211\215\166\008\103\021\054\078\136\007\098\189\163\207\049\096\211\182\086\170\036\193\159\153\099\097\058\047\133\085\227\199\007\114\059\070\128\035\237\129\018\044\184\013\151\164\150\170\150\219\017\190\112\231\129\196\007\243\163\083\078\134\230\180\126\247\092\231\061\056\237\052\103\087\025\051\068\088\173\171\126\081\209\148\039\047\209\254\244\190\049\237\062\145\118\253\026\249\065\012\044\090\253\176\197\021\045\193\113\052\014\140\171\255\161\031\093\106\149\235\011\215\060\020\116\215\035\098\059\108\181\021\026\063\127\112\036\093\001\037\060\094\108\241\168\093\190\006\032\011\113\055\152\136\242\147\176\155\087\074\018\137\167\225\008\137\204\249\137\030\058\123\238\078\191\078\213\253\207\033\252\203\246\136\049\209\154\009\072\160\058\031\235\223\059\208\189\104\172\120\206\046\124\192\176\193\104\108\128\051\125\193\178\077\118\068\015\027\161\160\162\208\124\065\155\008\223\107\008\243\137\006\046\045\059\221\144\207\185\035\171\135\126\056\099\002\147\050\098\087\063\050\074\247\045\118\203\055\101\077\001\054\114\062\214\109\138\069\077\150\145\051\154\091\096\048\120\190\060\169\052\247\079\219\231\096\062\188\218\165\021\119\108\094\048\033\254\060\218\065\039\044\182\252\095\191\148\106\193\194\153\105\028\180\244\248\143\087\213\110\022\137\232\058\179\213\140\038\117\111\100\055\215\032\251\017\117\005\043\009\041\173\187\162\189\036\082\000\110\255\235\053\248\248\186\166\197\220\059\110\098\051\149\165\217\021\021\207\192\232\149\248\165\032\200\163\041\148\127\200\148\156\040\188\034\114\142\016\208\099\077\204\098\231\001\018\047\171\206\174\210\082\248\155\057\241\065\091\245\180\195\156\042\125\123\013\002\114\085\172\105\031\073\190\106\073\238\057\018\101\173\190\243\247\226\255\211\164\089\209\194\069\036\052\125\169\103\200\119\229\011\066\176\007\118\206\165\213\157\149\253\201\163\135\091\095\066\075\098\120\008\052\207\137\201\163\159\127\242\196\218\228\201\178\091\071\244\158\044\143\209\221\086\181\250\220\124\014\166\136\242\071\250\011\032\238\241\233\232\068\101\167\073\132\230\035\250\071\181\131\067\061\042\241\007\054\102\143\112\014\103\112\136\124\173\020\059\252\001\083\083\078\108\176\123\148\071\216\029\099\038\047\091\233\190\229\120\112\141\151\229\039\237\152\092\237\160\106\035\223\028\147\253\172\204\183\149\184\153\244\114\169\007\003\145\010\132\040\051\144\081\106\240\091\046\147\087\086\183\173\232\091\080\146\151\199\154\155\190\091\004\154\101\111\039\042\056\227\017\101\055\061\126\222\001\078\108\160\192\149\074\089\092\059\194\027\108\221\214\084\064\254\244\240\253\167\173\119\188\074\094\125\169\117\189\229\045\243\051\169\087\058\164\125\230\078\090\182\102\102\188\139\121\109\125\208\006\092\089\120\014\167\089\132\179\206\023\036\136\122\026\187\134\216\237\010\173\153\117\086\173\024\125\244\217\090\059\121\067\208\109\151\036\123\189\114\207\129\196\194\166\076\239\028\121\098\135\041\168\055\072\020\131\154\231\234\072\010\019\086\006\000\170\162\028\209\222\225\152\093\048\089\101\156\009\136\004\025\040\193\245\170\104\213\062\099\102\159\162\112\172\212\001\194\231\208\207\121\111\195\252\093\129\122\245\045\178\163\111\211\146\214\022\154\179\083\136\154\168\191\047\164\094\237\105\125\182\031\039\184\003\048\060\037\167\219\187\095\205\231\011\049\167\205\251\005\157\118\036\111\001\150\220\015\179\152\225\199\140\164\085\139\018\095\167\157\074\231\191\042\135\199\070\087\129\026\102\067\195\125\220\138\009\052\041\242\085\022\174\188\014\092\186\121\132\043\153\239\230\204\029\001\211\023\225\052\207\141\103\231\249\088\040\208\057\199\047\071\174\112\252\006\218\142\180\244\131\226\142\253\023\154\126\025\171\045\099\064\061\130\062\228\154\078\202\115\235","\209\161\244\126\064\113\014\034\216\210\130\105\211\159\248\056\097\188\120\170\086\254\045\080\112\016\088\178\157\050\233\031\153\013\005\145\104\212\005\021\169\017\036\253\139\009\159\235\076\232\153\142\205\118\059\025\063\133\026\213\069\141\067\123\243\141\217\190\117\044\088\171\214\191\024\161\119\106\244\041\254\064\116\255\141\237\148\140\164\033\101\101\016\181\046\018\150\220\216\091\045\088\178\144\029\241\192\115\047\179\056\128\100\232\172\124\044\112\235\197\189\102\142\191\120\191\054\075\000\136\184\079\206\188\036\002\005\147\155\212\045\030\094\247\014\213\155\227\127\163\026\118\117\241\152\055\028\009\182\251\151\037\237\093\189\242\146\244\226\010\039\007\002\051\217\215\107\013\176\203\044\071\170\072\245\216\040\137\136\108\083\213\095\017\171\097\147\060\212\215\188\021\079\101\006\153\188\106\191\187\140\207\252\020\175\024\230\203\012\154\176\099\057\126\249\058\191\120\202\081\241\077\141\102\090\209\100\112\100\214\016\027\158\169\045\041\057\085\001\219\083\027\212\205\052\241\088\140\215\116\088\088\115\157\119\007\025\095\096\209\046\242\173\192\183\073\109\240\014\202\147\145\205\031\037\149\156\236\189\101\249\085\119\205\246\124\183\106\231\181\052\125\132\189\231\095\189\002\208\035\231\045\128\212\141\191\017\113\040\252\083\170\065\043\166\245\138\079\053\088\193\015\214\148\082\100\246\077\185\063\034\197\061\113\005\144\021\067\188\046\249\093\109\239\050\234\108\253\200\048\227\245\140\003\039\218\063\040\109\232\157\190\033\026\213\095\015\248\058\064\229\039\240\059\043\013\173\045\088\085\020\020\105\099\196\132\223\133\150\066\055\100\036\023\011\133\054\204\082\199\229\237\235\059\129\227\088\215\046\123\192\219\221\193\253\125\115\041\156\189\198\166\021\170\047\224\228\150\219\206\244\253\146\190\152\219\005\078\038\066\129\179\236\054\069\087\142\188\001\001\028\189\002\069\091\127\147\059\061\194\094\161\021\202\062\088\047\141\106\051\207\167\207\217\049\006\084\082\054\169\003\177\002\225\145\139\019\098\035\058\031\080\166\215\065\022\196\049\045\054\191\163\128\098\126\136\068\105\189\223\240\136\033\227\068\020\019\043\188\110\091\141\178\207\040\004\126\168\182\010\065\019\234\199\138\247\112\020\167\177\030\152\133\096\246\231\190\255\050\010\241\214\125\017\183\067\107\056\028\161\126\074\022\150\223\020\036\198\149\151\156\177\154\119\007\189\182\017\169\025\052\098\151\039\104\030\008\241\033\090\031\091\053\016\208\187\218\197\153\098\051\229\170\010\211\086\205\208\157\233\223\200\137\162\139\018\063\010\002\231\034\148\136\177\025\197\230\226\045\035\213\112\207\130\189\093\104\120\127\008\186\244\117\064\146\002\092\199\210\217\091\024\033\241\147\255\219\174\149\216\141\063\092\056\221\229\083\083\159\180\216\254\221\130\163\077\232\086\197\078\253\199\024\252\071\064\113\153\150\047\068\028\145\250\044\018\009\245\108\022\024\203\199\232\112\209\148\126\191\201\185\161\129\087\125\212\139\121\197\115\068\080\204\222\023\190\058\078\008\041\235\091\115\027\185\089\044\119\000\076\222\220\121\205\158\148\173\042\096\042\135\053\197\224\130\215\212\204\250\183\224\099\115\154\218\135\167\180\117\062\151\105\020\188\172\182\081\042\013\140\184\226\090\147\243\161\147\095\068\007\151\087\058\061\214\212\051\178\080\232\006\005\045\216\254\229\219\084\128\152\140\064\005\213\239\017\148\143\145\254\102\143\193\019\136\114\167\207\069\031\194\008\248\103\018\219\218\173\226\137\003\091\203\073\199\078\179\120\155\023\238\121\114\229\109\007\005\085\127\145\241\202\058\126\230\198\182\086\100\081\192\174\209\011\032\209\192\125\249\134\053\004\069\025\203\044\234\130\079\127\239\226\242\214\047\170\241\227\230\212\027\056\147\205\187\193\064\027\162\060\078\058\222\224\132\205\138\180\216\063\130\146\213\215\054\110\070\230\110\075\019\145\198\174\054\019\222\248\219\235\056\110\216\011\151\202\012\090\032\051\238\133\032\187\207\008\138\201\051\239\042\123\161\152\085\121\145\215\211\020\118\066\106\244\137\121\131\118\066\022\128\061\164\132\233\173\212\223\210\029\236\210\110\064\111\037\223\250\193\189\019\021\247\092\115\010\235\038\111\213\179\212\148\177\148\185\189\222\016\194\001\102\212\098\176\172\067\046\240\232\241\214\250\220\105\121\094\233\204\234\008\057\089\077\152\110\104\117\050\006\007\003\193\230\236\223\053\108\179\192\083\213\200\003\203\251\046\129\242\068\210\106\041\156\049\194\198\192\021\048\102\036\254\036\101\057\248\214\171\205\090\145\196\056\086\211\180\218\001\026\023\046\145\013\091\154\237\033\245\133\092\160\067\177\038\127\245\121\107\026\210\184\177\131\022\083\111\199\071\219\020\054\251\095\017\213\226\220\024\206\039\228\228\158\191\052\023\196\011\004\069\078\072\211\246\116\112\097\254\007\089\227\073\105\153\076\199\114\136\182\149\170\040\129\047\230\153\196\150\097\113\179\047\142\205\248\212\156\021\112\194\160\132\049\192\112\175\239\055\165\051\073\223\169\193\221\067\211\098\199\085\179\210\186\215\024\254\006\222\159\166\229\043\201\228\025\118\208\026\124\148\123\205\177\222\046\043\243\133\170\169\110\078\121\255\131\173\096\138\190\167\160\232\241\127\217\056\152\075\237\232\091\169\058\234\092\208\178\121\249\154\079\068\041\097\235\167\204\032\025\085\092\042\154\183\146\229\228\195\196\168\024\174\204\044\094\149\092\086\076\080\201\194\238\116\079\182\249\084\003\252\018\183\043\242\224\236\113\185\229\190\120\022\013\085\000\155\186\208\144\077\039\147\031\066\062\054\069\100\066\082\208\107\085\017\197\024\155\222\178\011\033\222\079\107\175\119\220\142\133\046\230\046\111\044\206\243\126\030\153\205\055\161\074\168\202\125\120\029\229\078\066\058\229\020\069\056\016\104\160\237\225\102\199\077\141\117\042\085\102\137\103\052\249\207\155\247\147\040\050\004\123\230\024\092\133\217\168\078\024\134\037\075\101\028\033\037\086\057\083\002\031\098\217\078\217\056\020\120\071\044\050\120\110\220\190\225\215\030\194\247\245\038\245\247\108\131\246\017\014\063\142\043\225\178\149\224\069\168\004\052\063\059\072\095\075\010\164\246\233\072\220\223\150\208\005\008\189\115\249\115\224\150\074\119\246\200\035\073\070\018\073\246\016\072\183\109\249\207\201\003\042\212\126\236\244\119\046\033\039\145\052\207\110\147\021\020\175\163\224\146\147\107\124\215\012\149\243\179\150\172\053\099\204\107\048\108\208\212\002\090\158\047\236\139\031\015\116\157\149\002\206\207\089\018\074\201\081\231\007\250\200\178\086\205\028\092\035\128\197\238\219\253\177\173\224\045\160\074\125\201\202\132\155\011\120\071\186\203\053\062\231\198\247\108\239\121\191\107\095\000\231\181\070\010\059\229\219\219\057\213\235\118\138\198\162\041\195\182\004\005\159\157\064\098\103\137\119\054\225\207\202\127\234\077\063\220\033\075\162\007\022\112\147\159\245\187\204\214\218\247\226\098\042\229\043\211\112\174\027\244\085\119\143\108\162\189\143\086\021\102\073\037\037\008\222\190\001\078\171\070\014\228\240\131\068\224\089\046\147\048\073\047\114\112\222\032\013\003\178\167\098\201\112\155\214\174\214\142\035\210\140\183\065\144\204\146\157\210\126\174\239\046\191\071\144\094\161\067\214\102\090\253\174\015\068\214\231\173\191\154\224\110\178\065\022\166\237\169\168\092\029\054\094\165\072\011\013\244\191\154\002\132\105\068\084\093\170\097\065\199\119\229\169\228\080\034\205\008\226\136\147\130\065\146\251\087\086\089\169\103\001\213\079\062\230\001\139\222\104\210\089\179\090\051\133\120\061\113\113\009\073\136\150\002\138\203\033\157\073\104\014\029\023\247\147\218\113\220\092\033\159\150\116\141\230\152\232\015\055\198\073\098\121\071\157\014\051\152\048\005\200\207\121\011\003\182\180\235\215\193\247\240\188\140\193\176\013\200\188\070\019\039\018\000\213\233\233\119\209\194\064\210\138\051\077\080\197\181\222\169\031\034\044\023\248\000\187\141\189\157\191\185\200\150\069\123\095\034\061\127\208\227\142\197\234\164\165\149\009\145\050\073\142\228\079\187\214\104\250\140\147\139\065\122\171\188\006\133\216\169\080\062\075\130\196\154\168\235\087\070\074\147\018\079\065\184\245\219\081\189\245\196\049\217\152\064\040\061\040\082\152\064\134\043\038\097\007\071\210\020\127\146\076\123\224\026\083\220\144\117\098\002\130\210\030\122\181\006\085\021\243\178\095\200\002\023\060\175\198\236\077\051\049\214\029\013\178\012\154\100\203\001\146\057\211\161\031\094\206\054\189\144\133\010\093\199\167\151\013\002\185\089\098\070\134\067\213\091\216\067\194\104\072\032\012\005\131\205\091\182\231\226\048\106\028\062\130\209\200\054\243\086\210\077\030\183\065\204\189\229\180\015\073\035\115\086\137\250\150\029\234\116\036\072\026\203\072\072\045\163\245\071\143\231\133\192\231\017\065\058\033\140\064\052\076\238\178\230\081\136\128\150\180\158\134\010\253\009\107\076\167\082\107\149\219\234\022\101\070\123\230\099\069\096\247\022\140\219\051\010\048\006\080\253\031\120\189\054\107\086\087\056\111\090\080\061\202\184\073\237\210\242\241\249\048\229\246\094\067\063\128\113\077\104\152\164\092\058\128\007\096\180\139\114\060\185\052\144\159\241\137\087\124\115\020\213\252\096\199\025\194\046\076\161\206\002\069\253\094\081\238\163\017\015\112\051\073\121\078\039\141\218\174\098\138\101\007\077\145\081\106\093\155\064\037\089\009\134\067\254\146\005\109\056\096\017\178\154\014\103\106\037\133\079\079\199\242\036\010\205\237\140\081\187\203\027\110\135\208\224\134\134\236\239\120\220\031\227\040\181\033\204\235\250\229\003\153\085\247\074\155\084\211\006\098\091\137\005\221\221\090\068\041\005\204\054\101\085\242\018\025\211\174\099\152\098\199\095\080\085\040\238\193\222\241\139\107\061\222\232\064\109\077\198\044\229\000\013\038\219\242\068\023\253\152\211\114\234\001\248\121\173\254\234\202\226\252\067\201\076\072\170\071\214\000\099\035\038\161\248\007\159\178\189\051\145\044\023\041\094\200\107\024\082\235\098\104\204\222\195\041\050\144\135\246\018\120\241\210\188\127\098\042\216\161\019\108\135\240\002\040\150\072\168\123\170\254\071\071\016\185\207\010\247\221\246\144\094\156\152\116\149\027\113\014\166\068\039\112\152\229\167\031\002\024\048\122\103\163\139\090\237\184\028\098\034\181\073\075\177\137\188\104\043\066\007\251\143\003\031\207\186\207\064\133\037\114\124\029\220\065\019\124\113\199\166\076\095\159\230\063\102\124\147\132\134\117\187\030\104\166\130\128\180\084\102\149\190\202\185\104\187\087\124\065\187\049\067\181\250\107\012\034\143\178\060\031\066\251\018\041\144\166\038\094\134\215\089\129\079\040\239\073\204\213\065\026\161\178\108\014\100\255\003\072\253\047\016\008\010\094\132\116\153\174\116\184\037\027\216\203\086\221\072\178\187\157\057\068\037\057\118\225\214\006\137\181\021\245\254\021\241\236\163\226\177\249\225\105\129\025\035\149\147\089\159\127\134\108\247\085\087\122\041\108\068\173\161\046\066\190\096\169\109\092\074\002\002\162\084\193\251\095\200\088\108\222\128\072\252\100\126\224\126\157\008\194\199\155\027\205\156\158\174\251\194\238\240\107\099\142\178\172\004\114\071\181\056\197\245\093\181\234\188\057\072\127\248\021\115\193\144\039\071\252\007\009\034\082\229\079\211\028\047\224\084\250\057\203\126\181\041\180\111\213\183\033\045\217\090\203\217\214\052\243\189\196\090\135\215\084\092\098\023\109\213\135\183\240\216\072\152\216\241\164\067\254\053\216\021\069\120\154\058\044\096\240\063\004\247\233\175\144\128\059\246\023\193\176\111\180\221\017\253\062\252\140\132\096\179\191\022\220\066\230\255\207\126\086\092\103\017\204\100\139\077\254\012\109\210\221\114\252\179\230\151\209\007\173\138\234\192\079\099\136\213\134\188\079\243\108\088\001\146\248\046\014\037\170\109\099\036\119\154\081\108\248\031\078\095\084\065\174\009\089\103\021\001\062\219\151\056\254\245\254\242\043\163\121\056\224\230\013\000\187\164\186\252\159\132\211\021\202\092\229\238\253\053\244\221\208\136\244\071\178\066\171\075\178\012\017\229\101\204\078\173\181\024\238\233\245\018\150\243\226\063\220\050\053\164\061\219\127\092\057\130\247\118\083\234\028\198\004\137\099\234\028\144\134\213\198\079\096\246\058\026\186\118\071\052\129\231\113\097\209\111\071\169\189\125\054\237\158\102\191\023\071\111\069\107\079\096\058\195\231\175\119\235\128\167\102\016\242\111\097\112\205\189\152\064\237\165\240\234\077\062\164\208\171\163\175\161\228\194\204\045\252\211\197\033\144\187\097\101\135\020\020\182\245\082\017\005\037\135\200\163\253\040\128\039\084\030\163\133\038\131\224\159\046\140\137\191\161\247\227\011\063\072\252\145\152\122\222\128\241\006\078\190\202\123\127\210\115\216\089\193\086\129\011\053\170\128\013\098\041\166\253\168\114\043\198\033\032\080\014\245\091\089\147\180\162\223\010\157\165\124\145\108\067\126\006\111\169\005\099\005\156\172\055\214\003\062\171\201\091\193\033\120\197\036\068\062\164\036\230\175\030\211\249\048\190\041\174\109\189\055\125\126\123\124\004\153\155\170\154\146\171\221\007\152\108\234\186\080\120\110\190\088\179\109\217\040\224\071\064\244\025\001\241\198\209\118\140\025\127\036\019\058\141\003\159\120\116\000\059\071\232\018\065\170\055\119\123\236\119\021\135\221\016\064\237\090\067\226\254\161\042\037\020\068\112\138\144\150\254\162\249\089\225\099\119\097\198\220\056\086\085\186\179\058\000\127\051\102\064\090\086\232\211\173\181\110\104\084\002\118\241\118\135\132\119\016\138\238\011\044\097\127\200\021\218\014\139\018\216\111\090\102\033\185\123\231\079\115\152\108\099\204\183\116\090\123\088\035\095\006\186\190\019\249\232\107\064\252\223\249\100\220\036\091\108\113\198\086\157\027\115\208\117\098\185\211\195\096\189\203\234\183\021\112\202\073\221\051\190\023\005\083\085\106\182\132\035\155\201\199\183\009\204\094\180\190\248\186\186\082\081\195\131\142\122\102\137\169\164\233\029\025\083\191\036\027\205\198\254\095\070\062\046\065\141\210\144\020\171\050\125\042\092\109\042\186\212\017\066\090\245\164\081\117\033\213\201\041\217\221\001\241\098\096\246\148\101\177\061\212\087\191\229\073\122\138\237\106\139\061\088\207\029\176\073\102\038\166\178\095\181\131\127\065\086\009\046\183\012\109\196\058\218\141\054\169\146\061\255\148\071\115\099\077\097\049\196\074\111\047\033\140\250\160\177\192\107\029\087\163\048\220\012\095\030\243\202\215\024\153\024\106\078\069\157\199\088\020\022\077\141\124\064\096\175\102\043\066\067\211\235\080\246\128\066\053\187\003\119\071\033\094\104\237\145\126\202\203\069\240\189\244\012\048\006\207\235\039\071\194\079\237\167\234\061\234\063\012\044\049\086\021\127\124\059\142\182\115\122\143\061\254\091\144\177\059\132\066\220\247\094\254\106\161\207\244\055\073\181\117\243\002\119\137\251\018\172\009\232\138\120\078\218\226\024\189\136\066\132\090\140\109\170\222\200\173\174\002\211\149\223\131\172\234\027\098\243\003\153\083\222\167\048\033\140\154\150\170\247\025\115\240\178\053\183\013\092\255\105\170\145\213\146\235\027\088\252\087\008\155\049\132\096\140\196\166\063\236\090\117\012\084\050\013\161\109\070\128\116\177\149\130\156\032\105\214\154\133\166\021\065\062\216\142\129\119\128\134\032\140\196\124\248\022\038\101\223\208\153\074\044\178\152\058\083\053\087\230\099\007\023\064\205\162\179\217\001\093\170\162\109\028\127\108\069\199\071\050\002\108\142\109\197\140\129\193\027\141\082\213\230\094\086\084\065\111\238\246\149\124\084\147\156\054\134\103\104\118\036\251\244\083\099\234\100\142\014\056\067\145\130\058\214\132\060\222\193\125\112\157\144\094\117\045\084\148\025\086\115\141\063\209\161\067\010\018\239\245\067\197\223\179\024\057\110\243\180\238\135\064\246\090\029\251\118\201\066\239\135\128\024\086\069\043\094\196\010\043\087\241\044\205\032\237\059\125\062\089\217\055\049\034\068\227\006\198\176\227\215\093\194\161\150\171\209\166\001\186\016\241\043\026\096\078\182\129\077\238\118\033\000\027\009\183\248\152\132\194\145\022\167\082\176\247\170\200\214\001\135\074\165\138\068\240\252\190\149\054\193\176\091\075\148\173\031\156\082\158\061\200\137\250\052\160\115\115\147\097\009\238\148\176\033\029\093\097\119\046\090\127\096\015\129\248\002\153\116\141\220\085\252\251\068\210\086\012\182\161\238\151\133\181\215\121\215\017\199\152\108\201\112\255\198\199\119\043\134\192\040\136\144\024\016\255\066\093\196\096\098\088\073\136\240\205\066\171\157\081\097\110\012\040\109\182\000\088\059\119\159\240\250\106\204\010\138\180\008\166\220\049\197\078\218\090\240\092\169\040\177\229\198\014\133\187\201\032\103\003\013\066\169\069\050\016\208\117\176\090\150\096\190\023\011\223\151\041\147\039\131\234\187\070\156\191\186\226\098\028\095\234\110\059\047\069\059\227\253\215\167\133\207\104\074\129\081\248\246\144\102\028\176\179\105\069\109\197\070\244\102\108\071\043\205\064\253\134\178\218\019\200\153\121\226\193\199\130\169\141\222\034\116\186\174\075\169\136\188\145\000\099\100\190\012\242\148\228\050\146\040\159\175\103\108\013\096\147\024\079\144\012\006\095\150\113\195\233\139\216\104\013\040\130\034\046\227\209\141\139\073\231\146\080\225\080\192\169\075\048\193\063\233\079\125\023\060\181\249\046\034\248\226\243\055\048\034\012\254\130\246\188\253\072\118\148\033\105\061\099\215\087\183\133\060\195\080\215\128\214\058\093\010\152\137\122\215\057\209\084\156\034\037\154\088\157\027\141\217\123\016\031\246\232\012\206\045\087\097\042\206\081\008\246\010\120\009\007\087\240\241\103\088\209\187\081\248\032\025\254\155\039\163\215\255\042\132\220\249\225\132\051\177\177\243\204\114\216\086\148\165\067\168\019\220\040\052\222\049\089\182\026\050\187\243\032\085\228\011\199\104\217\067\029\015\086\135\115\090\226\138\122\081\028\061\095\153\106\204\029\132\072\057\045\187\155\181\014\105\129\237\117\113\135\001\109\220\249\179\025\215\152\202\133\124\231\096\035\112\086\022\054\165\163\177\152\001\134\054\085\179\181\161\023\074\024\019\244\068\120\238\248\185\205\019\240\097\079\125\062\067\254\057\024\026\050\138\106\126\130\030\127\008\081\121\125\091\002\180\220\148\231\178\248\155\088\188\048\121\115\072\250\066\028\074\025\112\008\186\254\054\202\012\242\049\193\154\093\113\204\038\238\125\130\242\184\117\052\046\201\003\066\247\079\199\210\073\162\120\151\250\200\044\010\088\062\159\144\195\093\093\073\106\189\046\179\092\127\179\205\188\133\194\167\119\054\009\097\180\058\068\229\225\043\023\244\234\047\233\236\076\053\127\127\001\249\185\139\010\051\087\096\113\231\140\036\244\088\186\031\056\237\246\067\039\155\093\010\185\115\170\255\239\158\050\120\098\055\212\097\103\097\219\028\191\121\197\017\098\109\013\125\147\015\058\071\016\206\183\103\028\133\165\134\173\011\085\209\115\116\202\117\211\217\077\147\104\024\083\135\214\170\057\196\037\089\089\166\069\111\190\048\207\125\120\077\127\067\044\037\017\112\250\028\026\061\062\221\051\123\156\254\229\176\240\068\094\083\023\158\091\014\117\151\229\232\222\041\143\019\148\165\032\104\103\100\208\226\082\143\122\115\249\042\197\145\140\176\197\184\154\192\249\003\201\141\000\192\040\115\189\028\036\038\195\117\063\245\106\182\208\189\241\001\238\156\199\145\041\154\022\159\025\155\030\236\212\103\161\192\082\206\127\144\108\055\055\101\177\068\112\179\082\172\111\218\070\203\022\153\065\034\122\250\225\163\156\236\217\254\028\106\187\163\175\210\210\068\041\038\202\074\222\202\213\032\113\014\009\152\169\147\253\074\076\142\050\066\128\205\088\179\005\237\096\005\181\130\053\169\233\160\170\023\044\025\102\161\198\065\104\003\185\059\111\072\224\055\228\169\134\145\150\245\112\008\226\222\158\219\152\037\248\046\229\172\079\120\184\081\116\064\228\224\071\162\208\120\157\148\104\211\217\001\253\143\045\088\036\141\024\119\024\199\145\154\093\072\144\159\106\125\146\051\249\089\176\062\182\086\096\124\092\215\068\002\165\033\180\158\130\058\110\160\157\039\214\051\174\183\161\009\013\018\025\133\181\046\198\102\115\073\035\071\117\148\161\250\089\125\074\117\221\245\132\056\067\083\239\234\213\074\135\232\190\177\130\111\188\083\137\238\186\223\138\165\053\016\020\121\103\024\042\106\185\215\025\057\154\172\179\135\044\129\113\068\124\074\090\017\234\208\203\103\018\129\189\192\121\040\035\080\214\059\062\065\058\159\192\160\005\006\119\116\131\255\193\004\208\020\122\241\136\145\087\113\108\064\233\179\239\023\142\037\071\012\139\083\195\014\088\202\218\148\155\170\133\114\090\087\132\059\106\187\005\145\157\235\177\114\056\015\219\221\206\066\064\136\003\023\072\244\046\064\222\199\144\122\226\117\201\076\050\132\120\209\132\151\095\189\028\068\079\254\079\000\123\020\092\073\026\014\148\014\055\212\114\233\199\113\008\025\105\060\097\147\005\040\086\194\168\047\145\108\055\241\241\177\247\204\110\021\151\044\025\254\223\195\200\118\142\252\201\180\004\029\087\235\175\104\186\044\156\161\184\079\192\072\251\054\005\033\242\152\087\115\145\004\013\065\141\157\131\040\113\036\047\065\011\093\201\229\057\181\082\206\065\061\158\161\016\167\038\040\207\135\204\234\060\226\150\150\217\053\039\247\033\240\050\071\192\089\079\211\216\020\151\235\153\154\010\192\051\139\176\106\187\107\130\010\221\236\066\224\179\014\241\192\019\010\144\185\169\117\180\076\197\157\182\044\180\183\211\239\208\071\143\097\103\125\243\032\014\211\002\028\166\234\133\082\065\160\111\074\006\135\188\192\062\108\147\203\237\074\125\126\057\228\120\221\098\122\168\116\251\164\151\090\217\157\201\218\014\023\031\048\220\164\074\186\169\037\068\211\036\198\149\249\121\211\126\224\220\091\134\246\031\057\070\075\070\094\137\199\128\066\102\039\204\149\214\138\043\166\030\180\111\194\243\176\215\238\087\213\251\086\090\252\162\184\190\136\060\046\085\149\053\211\223\054\009\069\071\127\210\133\177\097\145\015\209\005\093\131\250\240\045\109\147\173\128\211\250\077\153\185\184\145\096\146\136\181\092\005\125\196\099\090\231\244\175\127\094\037\051\076\105\118\039\078\082\231\112\099\161\022\057\173\066\209\105\110\144\134\188\245\236\238\172\249\058\145\112\096\216\026\084\010\068\148\021\045\049\213\006\016\221\181\198\119\036\206\002\049\223\183\091\092\131\035\123\195\033\034\139\022\146\231\039\158\084\131\048\180\197\194\056\099\087\170\215\054\005\033\040\133\188\035\051\187\171\138\147\203\193\205\071\234\115\217\053\128\041\062\195\085\150\137\212\051\239\179\234\211\129\002\110\059\055\233\035\206\240\102\194\045\026\153\011\107\100\190\063\214\028\145\022\135\025\026\185\039\154\095\244\132\064\092\035\101\052\248\155\225\060\234\013\150\123\247\105\108\082\198\014\066\019\139\057\068\226\183\183\051\233\233\236\123\050\034\161\226\158\149\046\128\211\120\239\058\135\144\085\249\016\107\195\215\039\240\195\029\160\114\185\197\097\196\109\060\195\174\059\062\002\042\139\254\111\164\231\046\014\057\043\006\129\185\253\027\097\135\058\047\019\115\004\044\255\001\083\098\087\210\100\095\066\192\069\111\006\202\058\110\039\155\134\055\173\111\179\170\146\186\094\022\091\231\164\166\047\043\068\177\057\196\159\048\141\048\009\252\044\177\234\123\042\197\179\025\110\177\250\067\050\217\076\037\051\126\218\101\163\127\192\002\086\010\194\251\012\249\237\148\247\103\191\222\225\223\206\157\121\091\068\078\216\234\226\019\049\186\139\177\221\185\229\233\203\251\030\083\130\231\018\101\152\139\084\160\027\188\023\003\194\009\143\202\085\017\147\068\008\238\159\150\079\253\160\064\228\087\117\049\228\197\054\185\065\047\234\135\039\118\216\196\233\145\235\052\243\032\167\136\131\225\027\135\243\057\236\011\014\231\226\151\147\113\142\074\106\028\065\003\002\140\112\169\109\024\235\231\223\187\009\107\188\106\042\151\047\108\132\212\110\224\024\058\251\191\249\241\192\175\147\106\137\254\255\061\097\020\010\110\007\059\050\125\100\063\070\080\068\183\059\119\188\095\046\134\001\012\195\075\156\245\163\112\039\077\125\105\222\234\005\014\010\030\012\246\211\079\151\002\046\191\238\114\110\017\146\213\167\012\078\083\053\159\045\110\190\084\111\142\220\208\144\196\104\183\158\088\227\190\110\123\133\010\065\123\221\193\156\017\166\238\001\151\021\247\088\094\081\131\255\147\121\195\122\095\234\020\120\028\141\217\180\193\172\135\188\073\207\042\019\082\177\129\029\030\077\033\123\089\073\162\024\224\239\148\219\085\081\003\040\145\229\003\151\254\090\089\188\179\119\176\114\053\207\238\129\222\078\198\214\217\091\046\210\017\202\154\107\065\097\138\213\206\250\144\220\067\209\133\030\221\065\045\036\129\011\067\247\131\156\109\154\131\122\117\062\213\110\214\056\139\089\052\052\227\173\033\254\186\203\130\197\188\236\065\205\165\115\141\189\191\084\014\113\043\186\075\064\054\152\066\002\067\220\207\029\023\189\156\140\107\239\044\030\109\148\172\026\187\043\120\064\089\035\106\206\250\095\117\075\095\187\046\135\220\188\058\096\175\217\019\156\093\025\114\213\161\201\150\039\031\129\200\075\166\202\190\182\180\042\014\045\238\139\154\123\099\111\135\230\148\207\125\253\092\055\005\167\008\110\036\166\044\136\162\060\210\062\043\153\229\097\129\017\036\071\113\121\071\088\142\061\124\149\019\037\176\183\118\134\000\105\181\001\204\133\101\159\102\161\174\069\014\168\163\160\106\090\066\113\156\055\090\190\106\097\174\180\130\232\238\112\179\133\018\023\042\132\172\166\240\244\154\157\158\232\125\200\209\115\235\057\118\246\248\241\080\219\253\098\133\150\253\083\019\129\119\061\169\012\174\163\181\050\153\246\205\188\119\218\099\037\210\180\180\152\018\238\250\042\216\122\175\018\018\244\121\079\135\079\046\014\123\159\113\038\149\230\255\052\117\165\233\023\081\048\086\208\176\048\254\041\024\097\050\069\025\219\003\241\247\046\193\037\097\153\185\225\114\120\067\014\149\108\036\063\098\203\102\245\186\217\017\091\096\001\090\214\114\097\104\211\185\190\151\058\039\168\091\167\050\252\196\114\008\133\237\000\178\014\174\046\148\161\047\015\011\164\011\037\021\022\249\073\107\245\136\173\055\052\195\081\158\137\134\087\031\206\172\253\209\213\254\066\031\073\081\054\080\254\025\042\251\027\054\081\228\015\079\084\052\015\230\248\160\174\030\088\237\138\053\091\112\005\206\025\025\033\148\021\088\020\211\160\120\022\070\138\065\143\042\165\137\036\252\036\196\007\031\238\040\152\224\082\190\223\172\201\137\192\153\149\163\115\065\218\093\044\064\202\170\217\089\159\255\144\099\221\118\002\158\092\198\103\145\251\156\126\018\049\108\125\216\155\231\104\211\054\028\181\013\037\245\077\008\202\148\155\039\087\141\043\019\059\122\002\047\201\074\073\216\199\160\083\212\201\175\138\189\112\157\101\019\244\116\063\217\234\200\239\097\148\229\107\243\245\000\254\105\215\174\120\156\214\075\055\247\117\031\142\138\133\172\146\010\201\175\207\082\021\041\227\034\106\220\085\084\179\142\000\052\237\236\126\211\161\024\110\007\132\060\181\170\032\044\254\028\144\009\027\191\179\226\254\181\047\166\240\006\243\176\249\135\038\093\244\173\051\131\148\228\059\066\155\011\121\087\020\020\182\223\231\077\220\016\113\009\166\205\188\030\117\026\218\134\210\207\166\036\062\070\223\115\058\120\095\167\184\215\044\111\062\059\009\014\193\170\153\120\004\192\101\097\109\069\238\082\049\045\000\087\016\036\065\037\160\007\000\249\088\231\159\231\169\116\179\218\214\201\119\000\069\214\089\067\080\035\201\061\121\222\214\042\027\044\098\225\068\081\111\116\187\182\236\140\189\014\229\160\001\125\061\149\181\195\213\198\055\042\120\101\226\129\227\077\226\218\051\156\079\078\025\087\069\154\180\244\030\254\050\044\062\052\063\145\161\134\165\229\054\157\210\185\176\227\143\172\240\107\132\010\027\110\018\231\230\094\108\111\196\084\043\107\144\109\072\078\124\179\094\100\124\016\242\089\164\188\107\019\007\061\206\141\253\226\221\199\221\145\035\096\023\036\011\229\164\182\157\219\063\017\153\174\191\255\061\030\130\146\177\248\044\248\084\210\182\165\021\079\158\244\127\205\032\059\150\126\197\222\122\245\007\040\045\014\079\036\231\225\214\099\129\148\047\175\011\057\227\150\146\052\124\189\252\169\192\128\106\034\147\112\074\001\237\100\254\188\092\154\199\222\100\036\134\076\087\061\173\120\102\114\189\160\020\154\097\073\031\202\044\194\174\132\217\228\233\165\143\049\134\158\192\224\033\038\245\158\133\229\100\192\222\181\064\026\096\066\153\133\190\126\159\079\139\242\074\132\026\147\121\052\075\207\113\056\249\212\190\065\146\031\021\053\054\129\204\249\076\233\168\006\174\120\014\244\028\117\109\214\151\166\228\196\179\066\018\092\149\168\015\248\049\095\170\236\078\051\204\082\255\054\051\233\024\124\094\239\187\173\107\224\224\128\131\242\057\101\251\206\060\149\067\038\143\171\217\036\160\180\182\232\142\236\214\063\028\016\150\188\179\051\002\209\191\162\247\200\245\033\229\219\191\093\034\158\147\229\217\195\029\034\183\249\078\230\134\184\099\188\070\175\193\093\250\039\159\125\000\206\243\005\234\142\074\035\249\251\027\110\080\058\035\037\090\072\046\230\250\234\068\099\157\242\014\231\243\021\098\178\063\100\031\179\122\202\218\109\221\145\054\182\069\170\196\156\129\252\122\184\090\241\140\010\174\154\074\205\219\024\094\182\121\127\138\090\081\054\092\138\245\097\198\198\070\040\106\180\118\024\007\021\014\196\137\032\153\247\157\172\240\147\013\237\101\211\181\137\169\100\006\145\081\057\049\026\104\071\242\066\164\206\152\168\114\222\223\078\049\146\114\174\151\181\189\084\141\148\084\254\137\211\083\145\118\217\192\249\068\206\018\212\104\025\232\210\046\247\189\123\036\197\242\100\250\199\210\155\049\242\196\041\186\052\064\203\116\025\213\005\150\016\020\086\039\038\119\251\191\023\005\068\185\011\027\112\225\223\195\017\088\216\221\132\085\007\192\008\201\220\092\212\209\048\114\027\068\053\120\003\112\241\239\156\042\241\173\161\244\050\158\014\125\032\215\139\105\099\188\039\172\099\046\099\229\046\179\136\054\128\068\095\201\117\236\187\051\148\180\172\112\027\088\127\090\032\052\126\031\114\224\113\075\159\206\129\252\246\158\005\204\179\197\220\021\112\163\183\176\102\156\207\150\182\090\044\098\127\237\077\174\018\085\246\180\038\060\055\007\010\032\236\248\020\152\246\123\035\096\013\097\059\191\214\028\011\124\246\160\175\041\168\054\044\157\089\230\057\209\120\065\154\227\158\156\172\053\201\200\204\090\252\004\124\245\229\135\059\013\088\050\198\133\048\237\087\079\183\132\103\025\232\166\102\184\046\125\149\038\031\052\092\013\146\250\150\117\104\011\061\124\171\169\202\188\245\097\013\076\099\072\163\057\149\057\073\107\140\176\030\134\158\128\204\110\088\017\011\042\230\185\077\171\206\248\198\153\079\014\192\182\126\160\049\099\181\014\081\039\071\155\127\126\220\023\185\030\242\210\025\227\040\009\234\126\122\121\248\237\107\116\086\158\188\045\052\106\230\040\034\060\151\089\106\084\185\032\238\015\053\015\014\238\147\077\242\187\128\128\245\165\138\183\055\225\195\223\150\001\014\229\126\107\154\213\117\076\124\139\077\072\039\021\025\012\161\049\249\134\208\198\076\148\223\248\215\077\225\148\077\066\051\250\109\062\005\179\154\161\054\165\086\175\001\237\061\214\233\190\240\109\028\214\174\051\039\106\086\001\124\227\120\070\202\252\123\168\114\113\230\092\207\095\055\140\011\181\110\236\104\179\013\045\110\147\154\180\018\084\130\102\198\144\100\234\231\151\228\245\019\153\092\070\129\062\255\106\161\089\241\231\188\020\048\187\121\099\254\099\145\190\238\204\128\124\017\126\213\161\055\208\206\170\224\118\113\113\172\028\067\029\175\183\205\242\023\083\021\171\240\054\188\087\151\226\163\055\156\019\171\105\046\188\045\180\123\134\222\180\116\002\065\195\158\165\118\105\148\168\000\211\077\160\119\048\238\006\091\025\148\169\073\087\077\188\158\058\130\141\101\168\043\047\136\210\004\195\165\163\004\118\032\130\104\245\112\240\136\198\199\084\213\119\197\068\140\004\255\070\236\172\116\011\100\118\138\105\243\032\208\005\108\103\053\137\094\186\181\250\157\045\045\163\080\008\237\048\190\163\061\027\000\213\232\081\134\134\029\097\104\231\049\013\192\240\009\085\064\014\005\151\087\205\133\086\082\058\200\183\203\069\008\177\238\060\008\245\062\071\008\193\190\059\015\132\173\100\146\115\058\222\212\141\018\249\115\006\178\142\237\208\079\187\161\117\000\142\140\006\201\060\019\246\055\136\019\189\156\171\252\011\137\145\065\119\233\148\240\218\068\017\012\219\154\201\169\150\038\187\244\171\125\095\061\028\090\162\001\175\136\199\012\168\151\200\059\093\246\175\007\192\153\058\226\022\150\026\229\209\181\080\054\186\075\084\118\184\047\115\180\135\169\151\082\183\171\149\068\238\140\172\054\226\045\238\100\173\072\152\115\116\154\220\172\218\103\089\150\161\142\233\083\090\032\201\075\033\023\211\045\179\141\078\172\117\254\072\224\252\173\047\245\123\137\187\058\199\046\189\206\211\233\141\216\145\020\013\160\070\056\113\136\122\208\069\225\187\179\092\161\162\253\123\162\213\175\217\161\215\029\168\074\015\126\170\203\109\050\201\033\230\120\201\172\097\232\179\133\107\091\248\191\218\084\094\078\204\244\129\093\225\011\075\169\067\254\156\017\110\244\180\168\248\012\099\062\017\067\242\247\233\159\121\027\161\253\077\102\146\187\042\230\201\045\056\148\239\226\061\159\231\075\183\104\047\095\059\027\216\083\205\190\167\062\085\135\138\199\106\212\132\046\172\250\140\006\015\067\108\252\162\052\012\020\024\033\030\077\244\173\066\129\128\034\140\195\013\098\178\159\042\237\060\037\098\200\214\089\054\118\232\172\059\147\054\220\209\198\213\062\181\247\148\035\117\155\235\084\228\150\058\037\083\168\121\123\193\014\055\097\224\199\124\251\169\080\128\022\069\034\157\019\141\071\159\245\197\005\149\014\233\109\049","\056\022\228\035\188\243\049\080\194\162\165\132\149\034\212\021\045\101\173\034\162\164\073\176\128\177\035\196\028\010\211\151\099\172\000\236\023\060\023\172\168\011\072\078\091\218\161\136\147\162\129\190\017\065\037\051\018\000\186\021\190\159\211\021\239\008\188\025\144\232\157\131\096\018\181\056\052\213\008\111\093\112\054\153\100\036\050\243\233\066\222\181\176\082\134\129\074\196\125\169\183\220\240\078\165\179\111\116\025\058\219\044\055\214\182\180\020\063\099\124\224\153\157\029\029\010\149\057\085\053\042\053\019\147\175\121\193\200\161\051\016\085\115\173\147\213\206\099\193\088\066\253\010\051\126\144\019\181\168\205\105\049\037\114\111\191\015\015\059\195\236\150\111\127\098\142\047\025\120\189\104\138\139\012\246\045\174\240\155\217\219\185\132\009\195\208\188\160\245\041\117\167\230\227\096\126\015\182\109\230\147\218\190\200\078\058\032\244\144\193\003\182\106\020\027\236\033\076\240\148\131\058\214\049\102\040\111\087\240\092\211\138\079\080\062\171\006\034\057\111\096\249\038\228\245\094\219\232\074\142\074\054\072\024\012\209\069\038\022\175\044\018\228\014\195\236\115\224\070\138\255\035\244\216\205\200\240\046\145\110\132\161\232\043\251\255\198\245\219\126\032\076\234\070\196\141\104\207\225\177\227\059\181\221\024\175\254\168\177\044\246\013\039\214\022\019\091\122\139\073\255\073\066\164\055\027\043\143\041\099\097\082\156\201\255\193\196\150\154\106\094\245\075\238\242\162\089\209\053\161\149\218\200\094\124\243\083\053\053\121\176\159\240\240\205\150\102\201\136\198\186\246\200\130\116\237\004\225\089\051\094\047\031\224\254\148\000\102\172\201\168\031\169\061\120\173\103\113\033\132\141\114\074\229\148\011\151\171\169\009\133\178\113\033\177\058\228\165\093\134\026\236\109\230\057\115\070\077\007\244\162\092\140\106\064\072\247\111\156\186\210\152\209\200\082\158\205\153\128\129\173\126\228\193\255\141\128\233\200\099\219\216\038\242\129\185\091\120\062\054\254\220\066\171\001\047\230\137\158\042\056\065\199\157\183\148\196\163\199\119\183\115\097\023\022\143\076\178\166\066\041\121\033\086\041\221\029\207\146\044\018\188\101\049\139\011\240\057\234\082\000\059\118\139\189\119\023\216\080\048\141\029\194\090\085\059\156\131\064\200\035\048\113\210\091\247\022\225\114\005\234\228\161\033\203\058\053\187\141\238\001\162\188\186\054\123\077\249\034\087\013\170\254\219\248\021\029\139\062\009\129\087\131\007\038\121\054\186\101\124\206\204\093\086\040\159\245\088\200\211\158\043\119\096\054\016\206\138\040\000\123\137\056\093\017\193\112\196\047\193\253\119\179\219\208\062\203\022\241\201\169\160\254\091\018\044\110\043\243\015\231\161\083\161\101\073\172\067\014\056\036\144\163\202\011\028\003\095\154\033\128\134\077\237\083\180\246\005\063\145\088\115\116\158\117\089\097\175\234\085\142\238\244\118\093\085\058\029\099\142\252\006\154\100\104\063\084\038\047\197\141\014\134\053\251\135\141\128\154\126\074\014\228\008\007\084\208\221\013\011\154\027",}),2687273941)
+return _Lfb67fabf927ba905(_L53dde72b10eb2483_data,getfenv(),_L53dde72b10eb2483,...)
