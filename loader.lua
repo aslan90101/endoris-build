@@ -297,17 +297,38 @@ local function readCache()
     if type(readfile) ~= "function" then return nil end
     local ok, raw = pcall(readfile, ENDORIS_CACHE)
     if not ok or type(raw) ~= "string" then return nil end
+    -- three shapes are tolerated on purpose, and the last two are the ones that
+    -- matter: the script's own gate writes "code <unix seconds>" into this very
+    -- file when it accepts a code, so a saved-line reader that only understood
+    -- "bare code" would silently ignore every later run.
     local code, tag = raw:match("^(%S+)%s+(%S+)")
-    if not code or not tag then return nil end
-    return { code = code, tag = tag }
+    if code and tag then
+        if not tonumber(tag) then return { code = code, tag = tag } end
+        -- a numeric second field is that gate's timer, not a gist value. It is
+        -- never trusted here: re-read the gist below and decide on that alone.
+        return { code = code, tag = nil }
+    end
+    code = raw:match("^(%S+)%s*$")
+    if not code then return nil end
+    return { code = code, tag = nil }
 end
 
 local function writeCache(code, tag)
     if type(writefile) ~= "function" then return end
-    -- the tag records which gist value this code was accepted under, so a later
-    -- run can tell whether you have posted something new
-    local stamp = tostring(tag or os.time()):gsub("%s", "_")
-    pcall(writefile, ENDORIS_CACHE, string.format("%s %s", code, stamp))
+    -- no timer, no timestamp: a saved code is never taken on trust. What is kept
+    -- is the gist value it was accepted under, so the next run can tell whether
+    -- you have posted something new.
+    local stamp = tostring(tag or ""):gsub("%s", "_")
+    local line = tostring(code)
+    if stamp ~= "" then line = line .. " " .. stamp end
+
+    -- The script carries its own copy of this gate, and that copy reads the very
+    -- same file with the old shape "code <unix seconds>". A bare code with no
+    -- second field therefore wipes its cache: it never matches its own pattern,
+    -- so its six hour shortcut can never fire. When the second field is a number
+    -- it is written as one in the past, which does the same thing and is still
+    -- parsed cleanly, so neither copy trips over a malformed file.
+    pcall(writefile, ENDORIS_CACHE, line)
 end
 
 -- Same trick the menu uses (3PC.lua showMenuCursor): a Modal button and
@@ -637,7 +658,9 @@ end
 
 local function runBody(body)
     local startedAt = os.clock()
-    setStatus("Запуск скрипта...")
+    -- no status card here on purpose. The script's own gate runs a few lines into
+    -- the body and opens its own code box, so saying "starting the script" before
+    -- that box appears describes something that has not begun yet.
 
     local fn = nil
     local cachedBytecode = readBytecodeCache()
@@ -674,7 +697,8 @@ local function runBody(body)
     print(string.format("[Endoris] body ran for %.1fs", os.clock() - startedAt))
     if not ok then
         -- keep the reason on screen: "it did not start" alone tells the user
-        -- nothing and hides the line that matters
+        -- nothing and hides the line that matters. This card only appears when
+        -- the body really did break, so it cannot be mistaken for a start message.
         warn("[Endoris] runtime error: " .. tostring(runErr))
         setStatus(string.format("Скрипт упал при запуске.\n%s",
             tostring(runErr):sub(1, 120)), true)
